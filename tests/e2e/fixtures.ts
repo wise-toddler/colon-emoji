@@ -33,6 +33,17 @@ const MAIN = `<!doctype html><meta charset="utf-8">
   });
   model.addEventListener('input', () => render(modelText.length));
 </script>
+<div id="sloppy" contenteditable="true" style="min-height:24px;border:1px solid #999;white-space:pre-wrap"></div>
+<script>
+  // An editor that applies a replacing beforeinput itself but forgets to cancel it (typing is left to the browser).
+  sloppy.addEventListener('beforeinput', (e) => {
+    const r = e.getTargetRanges()[0];
+    if (e.inputType !== 'insertText' || !r || r.collapsed) return;
+    const t = r.startContainer;
+    t.data = t.data.slice(0, r.startOffset) + e.data + t.data.slice(r.endOffset);
+    getSelection().collapse(t, r.startOffset + e.data.length);
+  });
+</script>
 <div class="cm-editor"><div id="code" contenteditable="true" style="min-height:24px;border:1px solid #999"></div></div>
 <script>
   // A chat box that sends on Enter (keydown on the field, like most chat apps).

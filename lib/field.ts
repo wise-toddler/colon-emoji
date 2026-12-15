@@ -59,13 +59,17 @@ function caretText(el: HTMLElement): { node: Text; offset: number; sel: Selectio
 }
 
 /** Offers the insert to a model-driven editor (CKEditor 5 and the like take text only from beforeinput); true if
- * the editor took it (cancelled the event), else the browser has to do it. */
+ * the editor took it, else the browser has to do it. */
 function offerToEditor(el: HTMLElement, range: Range, text: string): boolean {
+  const token = range.toString();
   const e = new InputEvent('beforeinput', {
     inputType: 'insertText', data: text, bubbles: true, cancelable: true, composed: true,
     targetRanges: [new StaticRange(range)],
   });
-  return !el.dispatchEvent(e);
+  const cancelled = !el.dispatchEvent(e);
+  // An editor that inserts without cancelling has still changed the token (the live range moved with the DOM):
+  // inserting again would double the emoji.
+  return cancelled || range.toString() !== token;
 }
 
 function editableField(el: HTMLElement): Field {

@@ -229,3 +229,11 @@ test('Enter is not swallowed when the token has vanished from the caret', async 
   await page.keyboard.press('Enter');
   await expect(page.locator('#sent')).toHaveText('hi :fir|');
 });
+
+test('an editor that inserts on beforeinput without cancelling gets one emoji, not two', async ({ page }) => {
+  await page.locator('#sloppy').click();
+  await page.keyboard.type('wow :fire');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe('🔥 :fire:');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#sloppy')).toHaveText('wow 🔥');
+});

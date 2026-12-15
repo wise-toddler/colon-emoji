@@ -16,6 +16,7 @@ MUTANTS = [
     ("hover selects without a real move", "lib/popup.ts", "(e) => (e.movementX || e.movementY) && this.select(i)", "() => this.select(i)", "still mouse pointer"),
     ("code editors not skipped", "lib/skip.ts", "return el.closest(CODE_EDITORS) !== null;", "return false;", "code editors"),
     ("no beforeinput offer", "lib/field.ts", "if (offerToEditor(el, t.range, text) || insertText(text)) return true;", "if (insertText(text)) return true;", "model-driven"),
+    ("uncancelled beforeinput insert ignored", "lib/field.ts", "return cancelled || range.toString() !== token;", "return cancelled;", "not two"),
     ("cancelled beforeinput not watched", "entrypoints/content.ts", "      ['beforeinput', onBeforeInput],\n", "", "model-driven"),
     ("Enter swallowed when token gone", "entrypoints/content.ts", "if (!hit || !pick(hit)) return close();", "if (hit) pick(hit);", "not swallowed"),
     ("Escape before answer ignored", "entrypoints/content.ts", "if (e.key === 'Escape' || CLOSERS.has(e.key)) seq++;", "", "Escape before"),
