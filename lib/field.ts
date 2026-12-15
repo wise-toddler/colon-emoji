@@ -11,14 +11,14 @@ export interface Field {
   textBefore(): string | null;
   /** Screen box of the `len` characters before the caret. */
   anchor(len: number): Anchor;
-  /** Replaces the `len` characters before the caret with `text`, as if typed (undo and editor state keep working). */
-  replace(len: number, text: string): void;
+  /** Replaces the `len` characters before the caret with `text`, as if typed; false if the token is gone. */
+  replace(len: number, text: string): boolean;
 }
 
 /** Types `text` over the current selection the way the browser does; false if the page refused. */
 function insertText(text: string): boolean {
-  // execCommand is deprecated but is the one path that fires beforeinput/input that React, ProseMirror, Lexical and
-  // Draft.js all follow, and that lands on the undo stack.
+  // execCommand is deprecated but is the one path whose input event React, ProseMirror, Lexical and Draft.js all
+  // follow, and that lands on the undo stack. Chrome fires no beforeinput for it (see offerToEditor).
   return document.execCommand('insertText', false, text);
 }
 
@@ -33,11 +33,12 @@ function inputField(el: HTMLInputElement | HTMLTextAreaElement): Field {
     anchor: (len) => fieldAnchor(el, (caret() ?? 0) - len),
     replace: (len, text) => {
       const c = caret();
-      if (c === null) return;
+      if (c === null) return false;
       el.setSelectionRange(c - len, c);
-      if (insertText(text)) return;
+      if (insertText(text)) return true;
       el.setRangeText(text, c - len, c, 'end');
       el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+      return true;
     },
   };
 }
@@ -55,6 +56,16 @@ function caretText(el: HTMLElement): { node: Text; offset: number; sel: Selectio
   const node = sel.focusNode;
   if (node.nodeType !== Node.TEXT_NODE || !el.contains(node)) return null;
   return { node: node as Text, offset: sel.focusOffset, sel };
+}
+
+/** Offers the insert to a model-driven editor (CKEditor 5 and the like take text only from beforeinput); true if
+ * the editor took it (cancelled the event), else the browser has to do it. */
+function offerToEditor(el: HTMLElement, range: Range, text: string): boolean {
+  const e = new InputEvent('beforeinput', {
+    inputType: 'insertText', data: text, bubbles: true, cancelable: true, composed: true,
+    targetRanges: [new StaticRange(range)],
+  });
+  return !el.dispatchEvent(e);
 }
 
 function editableField(el: HTMLElement): Field {
@@ -78,15 +89,16 @@ function editableField(el: HTMLElement): Field {
     },
     replace: (len, text) => {
       const t = tokenRange(len);
-      if (!t) return;
+      if (!t) return false;
       t.sel.removeAllRanges();
       t.sel.addRange(t.range);
-      if (insertText(text)) return;
+      if (offerToEditor(el, t.range, text) || insertText(text)) return true;
       t.range.deleteContents();
       const node = document.createTextNode(text);
       t.range.insertNode(node);
       t.sel.collapse(node, text.length);
       el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+      return true;
     },
   };
 }

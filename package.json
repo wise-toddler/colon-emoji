@@ -13,7 +13,8 @@
     "test": "vitest run",
     "e2e": "nice -n 15 playwright test",
     "postinstall": "wxt prepare",
-    "mutate": "nice -n 15 python3 scripts/mutate.py"
+    "mutate": "nice -n 15 python3 scripts/mutate.py",
+    "sites": "nice -n 15 playwright test -c playwright.sites.config.ts"
   },
   "type": "module",
   "devDependencies": {

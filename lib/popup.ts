@@ -87,7 +87,8 @@ export class Popup {
     c.className = 'c';
     c.textContent = `:${hit.code}:`;
     row.append(e, c);
-    row.addEventListener('mousemove', () => this.select(i));
+    // Only a real pointer move selects: Chrome also fires mousemove when the list appears under a still pointer.
+    row.addEventListener('mousemove', (e) => (e.movementX || e.movementY) && this.select(i));
     row.addEventListener('click', () => this.onPick(hit));
     return row;
   }

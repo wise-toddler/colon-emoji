@@ -188,3 +188,44 @@ test('keys are not stolen once the field has scrolled off screen', async ({ page
   await expect(page.locator('#inp')).toHaveValue(':jo');
   expect(await rows(page)).toBeNull();
 });
+
+test('a list that opens under a still mouse pointer keeps its first row selected', async ({ page }) => {
+  const box = (await page.locator('#inp').boundingBox())!;
+  const [x, y] = [box.x + 40, box.y + box.height + 60]; // where the 2nd row will appear
+  await page.mouse.move(x, y);
+  await page.locator('#inp').focus();
+  await page.keyboard.type(':jo');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  // What Chrome sends when content changes under a still pointer (seen on CKEditor's demo): a move with no movement.
+  await page.mouse.move(x, y);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#inp')).toHaveValue('😂');
+});
+
+test('code editors never get the list, and Enter stays theirs', async ({ page }) => {
+  await page.locator('#code').click();
+  await page.keyboard.type('a ? b :joy');
+  await page.waitForTimeout(300);
+  expect(await rows(page)).toBeNull();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.locator('#code').innerText()).toContain('\n');
+});
+
+test('model-driven editor (CKEditor 5 style) takes the emoji through beforeinput', async ({ page }) => {
+  await page.locator('#model').click();
+  await page.keyboard.type('nice :fire');
+  await expect(page.locator('#model')).toHaveText('nice :fire');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe('🔥 :fire:');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#model')).toHaveText('nice 🔥');
+});
+
+test('Enter is not swallowed when the token has vanished from the caret', async ({ page }) => {
+  const chat = page.locator('#chat');
+  await chat.pressSequentially('hi :fir');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await chat.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 2)); // the page selects text; no input event
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#sent')).toHaveText('hi :fir|');
+});

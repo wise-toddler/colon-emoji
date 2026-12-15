@@ -5,7 +5,7 @@ import { fieldFrom, onScreen, type Field } from '../lib/field';
 import { isOwnEvent, removeHost } from '../lib/host';
 import { Popup } from '../lib/popup';
 import type { Hit } from '../lib/search';
-import { SKIP_SITES } from '../lib/skip';
+import { inCodeEditor, SKIP_SITES } from '../lib/skip';
 import { findTrigger } from '../lib/trigger';
 
 // Keys that move the caret away from the token: the list closes and the key does its usual job.
@@ -24,7 +24,7 @@ export default defineContentScript({
     let tokenLen = 0;
     let seq = 0;
     let swallowed: string | null = null;
-    const popup = new Popup(pick);
+    const popup = new Popup((hit) => void pick(hit));
 
     function close(): void {
       seq++;
@@ -32,11 +32,12 @@ export default defineContentScript({
       popup.hide();
     }
 
-    function pick(hit: Hit): void {
+    /** Swaps the token for the emoji; false (nothing changed) when the token is no longer at the caret. */
+    function pick(hit: Hit): boolean {
       const f = field;
       const len = tokenLen;
       close();
-      f?.replace(len, hit.e);
+      return f?.replace(len, hit.e) ?? false;
     }
 
     /** Asks the worker for matches; [] when it can't answer (and stops for good if the extension went away). */
@@ -53,7 +54,8 @@ export default defineContentScript({
     async function update(f: Field): Promise<void> {
       const before = f.textBefore();
       const t = before === null ? null : findTrigger(before);
-      if (!t || !onScreen(f.el)) return close(); // layout is read only once a ":xx" token is there
+      // Layout and ancestors are read only once a ":xx" token is there.
+      if (!t || !onScreen(f.el) || inCodeEditor(f.el)) return close();
       const my = ++seq;
       const hits = await ask(t.query);
       if (my !== seq) return; // a newer keystroke (or a close) came in while the worker answered
@@ -85,7 +87,7 @@ export default defineContentScript({
       else if (e.key === 'Escape') close();
       else if ((e.key === 'Enter' && plain) || e.key === 'Tab') {
         const hit = popup.current();
-        if (hit) pick(hit);
+        if (!hit || !pick(hit)) return close(); // nothing replaced: the key keeps its usual job
       } else return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -98,6 +100,13 @@ export default defineContentScript({
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.type === 'keyup') swallowed = null;
+    }
+
+    /** An editor that cancels beforeinput and applies the text itself fires no input event: look once it has. */
+    function onBeforeInput(e: Event): void {
+      if ((e as InputEvent).isComposing) return;
+      const f = fieldFrom(e);
+      if (f) setTimeout(() => e.defaultPrevented && void update(f));
     }
 
     /** IME composition (Japanese, Chinese, Hindi transliteration) owns Enter/Tab until it ends; then look again. */
@@ -116,6 +125,7 @@ export default defineContentScript({
 
     const listeners: [string, EventListener][] = [
       ['input', onInput as EventListener],
+      ['beforeinput', onBeforeInput],
       ['compositionstart', onCompose],
       ['compositionend', onCompose],
       ['keydown', onKeyDown as EventListener],

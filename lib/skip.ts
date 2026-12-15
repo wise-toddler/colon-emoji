@@ -14,6 +14,14 @@ export const SKIP_SITES = [
 
 const TEXT_INPUT_TYPES = new Set(['text', 'search']);
 
+// Code editors (CodeMirror 5/6, Monaco, Ace): ":word" there is code, and Enter/Tab belong to the editor.
+const CODE_EDITORS = '.cm-editor, .CodeMirror, .monaco-editor, .ace_editor';
+
+/** True inside a code editor, where colon-emoji never opens. */
+export function inCodeEditor(el: Element): boolean {
+  return el.closest(CODE_EDITORS) !== null;
+}
+
 /** True for a text box colon-emoji may complete in: plain text inputs, textareas and contenteditable hosts. */
 export function isEligible(el: Element): el is HTMLInputElement | HTMLTextAreaElement | HTMLElement {
   if (el instanceof HTMLInputElement) {

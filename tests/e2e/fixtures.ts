@@ -13,6 +13,27 @@ const MAIN = `<!doctype html><meta charset="utf-8">
 <input id="pw" type="password">
 <input id="otp" type="text" autocomplete="one-time-code">
 <input id="ctl" type="text">
+<div id="model" contenteditable="true" style="min-height:24px;border:1px solid #999;white-space:pre-wrap"></div>
+<script>
+  // A model-driven editor (CKEditor 5 style): text enters only through beforeinput; other DOM changes are rendered over.
+  let modelText = '';
+  const render = (caret) => {
+    model.textContent = modelText;
+    const t = model.firstChild;
+    if (t) getSelection().collapse(t, caret);
+  };
+  model.addEventListener('beforeinput', (e) => {
+    if (e.inputType !== 'insertText') return;
+    e.preventDefault();
+    const r = e.getTargetRanges()[0];
+    const start = r ? r.startOffset : modelText.length;
+    const end = r ? r.endOffset : modelText.length;
+    modelText = modelText.slice(0, start) + e.data + modelText.slice(end);
+    render(start + e.data.length);
+  });
+  model.addEventListener('input', () => render(modelText.length));
+</script>
+<div class="cm-editor"><div id="code" contenteditable="true" style="min-height:24px;border:1px solid #999"></div></div>
 <script>
   // A chat box that sends on Enter (keydown on the field, like most chat apps).
   chat.addEventListener('keydown', (e) => {
