@@ -7,9 +7,8 @@ pick from the list, and the emoji replaces what you typed.
 - **Matches:** GitHub/Slack shortcodes, CLDR names and keywords; popular emoji first.
 - **Works in:** inputs, textareas and rich editors, iframes and shadow DOM included. Checked live: ProseMirror,
   Lexical, Draft.js, Slate, Quill, CKEditor 5, TinyMCE, Wikipedia search (`npm run sites`).
-- **Stays out of:** password and one-time-code fields, `http://`, `10:30`, `word:word`, and sites with their own list
-  (WhatsApp Web, Slack, Discord, GitHub: `SKIP_SITES` in `lib/skip.ts`).
-- **Not supported:** Google Docs (it draws text on a canvas).
+- **Doesn't trigger on:** `http://`, `10:30` or `word:word`; the fields and sites it never touches are under Privacy.
+- **Not supported:** Google Docs and Figma (canvas editors; skipped on purpose).
 
 ## Privacy
 - **No permissions:** the manifest has no `permissions` key; only a content script on http/https pages, which is needed to see typing.
