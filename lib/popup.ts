@@ -9,7 +9,8 @@ const EDGE = 8;
 const CSS = `
 .box { position: fixed; min-width: 200px; max-width: 320px; padding: 4px; border-radius: 10px; box-sizing: border-box;
   background: #fff; color: #111b21; box-shadow: 0 4px 16px rgba(11, 20, 26, .18), 0 0 0 1px rgba(11, 20, 26, .06);
-  font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; cursor: default; }
+  font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; cursor: default;
+  overflow-y: auto; overscroll-behavior: contain; }
 .row { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 6px; white-space: nowrap; }
 .row.on { background: #e7fce3; }
 .e { font-size: 20px; width: 26px; text-align: center; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
@@ -95,15 +96,21 @@ export class Popup {
     if (!this.box || i === this.active) return;
     this.box.children[this.active]?.classList.remove('on');
     this.box.children[i]?.classList.add('on');
+    this.box.children[i]?.scrollIntoView({ block: 'nearest' });
     this.active = i;
   }
 
+  /** Below the token if it fits, else above; if neither fits, the roomier side, scrolling. Never over the token. */
   private place(box: HTMLElement, at: Anchor): void {
+    box.style.maxHeight = '';
     const { width, height } = box.getBoundingClientRect();
-    const left = Math.max(EDGE, Math.min(at.left, innerWidth - width - EDGE));
-    const below = at.bottom + GAP;
-    const top = below + height <= innerHeight - EDGE ? below : Math.max(EDGE, at.top - height - GAP);
-    box.style.left = `${left}px`;
-    box.style.top = `${top}px`;
+    const below = innerHeight - EDGE - (at.bottom + GAP);
+    const above = at.top - GAP - EDGE;
+    const goBelow = height <= below || (height > above && below >= above);
+    const room = goBelow ? below : above;
+    const h = Math.min(height, Math.max(room, 0));
+    if (h < height) box.style.maxHeight = `${h}px`;
+    box.style.left = `${Math.max(EDGE, Math.min(at.left, innerWidth - width - EDGE))}px`;
+    box.style.top = `${goBelow ? at.bottom + GAP : at.top - GAP - h}px`;
   }
 }

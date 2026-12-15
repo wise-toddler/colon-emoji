@@ -71,7 +71,11 @@ export default defineContentScript({
     }
 
     function onKeyDown(e: KeyboardEvent): void {
-      if (!popup.isOpen || e.isComposing) return;
+      if (e.isComposing) return;
+      if (!popup.isOpen) {
+        if (e.key === 'Escape' || CLOSERS.has(e.key)) seq++; // a list still on its way must not open after this
+        return;
+      }
       if (CLOSERS.has(e.key)) return close();
       const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
       if (e.key === 'ArrowDown') popup.move(1);

@@ -82,13 +82,12 @@ test('a controlled (React-style) input sees the change through its input event',
   expect(await page.evaluate(() => (window as unknown as { ctlState: string }).ctlState)).toBe('😂');
 });
 
-test('no list for URLs, times, password or one-time-code fields', async ({ page }) => {
-  await page.locator('#inp').pressSequentially('see http://joy at 10:30');
-  await page.locator('#pw').pressSequentially(':joy');
-  await page.locator('#otp').pressSequentially(':joy');
-  // Give the worker time to answer anything it was (wrongly) asked.
-  await page.waitForTimeout(300);
-  expect(await rows(page)).toBeNull();
+test('no list for URLs, times, word:colons, password or one-time-code fields', async ({ page }) => {
+  for (const [sel, text] of [['#inp', 'see http://joy at 10:30 note:joy'], ['#pw', ':joy'], ['#otp', ':joy']] as const) {
+    await page.locator(sel).pressSequentially(text);
+    await page.waitForTimeout(300); // time for the worker to answer anything it was (wrongly) asked
+    expect(await rows(page), sel).toBeNull(); // checked before focus moves on (moving focus closes the list)
+  }
 });
 
 test('works inside a srcdoc iframe', async ({ page }) => {
@@ -98,4 +97,37 @@ test('works inside a srcdoc iframe', async ({ page }) => {
   await expect.poll(async () => (await rows(page))?.[0]).toBe('🎉 :tada:');
   await page.keyboard.press('Enter');
   await expect(t).toHaveValue('yay 🎉');
+});
+
+/** Sends input events (and an optional key) to #inp in one JS task, so they all land before any answer. */
+async function burst(page: import('@playwright/test').Page, values: string[], key?: string): Promise<void> {
+  await page.evaluate(
+    ([vals, k]) => {
+      const inp = document.querySelector<HTMLInputElement>('#inp')!;
+      inp.focus();
+      for (const v of vals) {
+        inp.value = v;
+        inp.setSelectionRange(v.length, v.length);
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (k) inp.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    },
+    [values, key] as const,
+  );
+  await page.waitForTimeout(300); // long enough for any late answer to land
+}
+
+test('a late answer for a token that is gone shows nothing', async ({ page }) => {
+  await burst(page, [':jo', '']);
+  expect(await rows(page)).toBeNull();
+});
+
+test('Escape before the list arrives cancels it', async ({ page }) => {
+  await burst(page, [':jo'], 'Escape');
+  expect(await rows(page)).toBeNull();
+});
+
+test('the list follows the latest keystroke', async ({ page }) => {
+  await burst(page, [':jo', ':joy_c']);
+  expect((await rows(page))?.[0]).toBe('😹 :joy_cat:');
 });

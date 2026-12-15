@@ -12,7 +12,8 @@
     "check": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "nice -n 15 playwright test",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "mutate": "nice -n 15 python3 scripts/mutate.py"
   },
   "type": "module",
   "devDependencies": {
