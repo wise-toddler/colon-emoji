@@ -1,0 +1,101 @@
+import { clickRow, expect, ORIGIN, rows, test } from './fixtures';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto(`${ORIGIN}/`);
+});
+
+test('input: ":jo" lists 😂 first and Enter inserts it', async ({ page }) => {
+  await page.locator('#inp').pressSequentially('lol :jo');
+  await expect.poll(() => rows(page)).toEqual(expect.arrayContaining(['😂 :joy:']));
+  expect((await rows(page))?.[0]).toBe('😂 :joy:');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#inp')).toHaveValue('lol 😂');
+  expect(await rows(page)).toBeNull();
+  const ms = await page.evaluate(() => (window as unknown as { firstPopupMs: number }).firstPopupMs);
+  console.log(`first popup: ${ms.toFixed(1)} ms from keystroke (worker builds its index on this query)`);
+});
+
+test('chat textarea: Enter picks the emoji instead of sending', async ({ page }) => {
+  const chat = page.locator('#chat');
+  await chat.pressSequentially('hi :fir');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await page.keyboard.press('Enter');
+  await expect(chat).toHaveValue('hi 🔥');
+  await expect(page.locator('#sent')).toHaveText('');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#sent')).toHaveText('hi 🔥|');
+});
+
+test('contenteditable: Tab inserts, and undo brings the text back', async ({ page }) => {
+  const ce = page.locator('#ce');
+  await ce.click();
+  await page.keyboard.type('ok :+1');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe('👍 :+1:');
+  await page.keyboard.press('Tab');
+  await expect(ce).toHaveText('ok 👍');
+  await expect(ce).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(ce).toHaveText('ok :+1');
+});
+
+test('arrows move the selection; ArrowUp wraps to the last row', async ({ page }) => {
+  const inp = page.locator('#inp');
+  await inp.pressSequentially(':heart');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  const list = (await rows(page)) ?? [];
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(inp).toHaveValue(list[1]?.split(' ')[0] ?? '?');
+  await inp.pressSequentially(' :heart');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(inp).toHaveValue(`${list[1]?.split(' ')[0]} ${list.at(-1)?.split(' ')[0]}`);
+});
+
+test('clicking a row picks it and keeps focus in the field', async ({ page }) => {
+  const inp = page.locator('#inp');
+  await inp.pressSequentially('gm :sun');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  const second = (await rows(page))?.[1]?.split(' ')[0];
+  await clickRow(page, 1);
+  await expect(inp).toHaveValue(`gm ${second}`);
+  await expect(inp).toBeFocused();
+  expect(await rows(page)).toBeNull();
+});
+
+test('Escape closes the list without reaching the page', async ({ page }) => {
+  const inp = page.locator('#inp');
+  await inp.pressSequentially(':smi');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await page.keyboard.press('Escape');
+  expect(await rows(page)).toBeNull();
+  await expect(inp).toHaveValue(':smi');
+  expect(await page.evaluate(() => (window as unknown as { escapes: number }).escapes)).toBe(0);
+});
+
+test('a controlled (React-style) input sees the change through its input event', async ({ page }) => {
+  await page.locator('#ctl').pressSequentially(':joy');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#ctl')).toHaveValue('😂');
+  expect(await page.evaluate(() => (window as unknown as { ctlState: string }).ctlState)).toBe('😂');
+});
+
+test('no list for URLs, times, password or one-time-code fields', async ({ page }) => {
+  await page.locator('#inp').pressSequentially('see http://joy at 10:30');
+  await page.locator('#pw').pressSequentially(':joy');
+  await page.locator('#otp').pressSequentially(':joy');
+  // Give the worker time to answer anything it was (wrongly) asked.
+  await page.waitForTimeout(300);
+  expect(await rows(page)).toBeNull();
+});
+
+test('works inside a srcdoc iframe', async ({ page }) => {
+  await page.goto(`${ORIGIN}/frame`);
+  const t = page.frameLocator('#f').locator('#t');
+  await t.pressSequentially('yay :tada');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe('🎉 :tada:');
+  await page.keyboard.press('Enter');
+  await expect(t).toHaveValue('yay 🎉');
+});

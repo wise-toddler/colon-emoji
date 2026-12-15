@@ -1,0 +1,21 @@
+// Where colon-emoji stays out of the way: sites with their own ":" emoji list, and fields that must never get one.
+
+/** Sites with their own ":" emoji autocomplete (manifest exclude_matches); add a pattern to skip another. */
+export const SKIP_SITES = [
+  '*://web.whatsapp.com/*',
+  '*://app.slack.com/*',
+  '*://discord.com/*',
+  '*://github.com/*',
+  '*://gist.github.com/*',
+];
+
+const TEXT_INPUT_TYPES = new Set(['text', 'search']);
+
+/** True for a text box colon-emoji may complete in: plain text inputs, textareas and contenteditable hosts. */
+export function isEligible(el: Element): el is HTMLInputElement | HTMLTextAreaElement | HTMLElement {
+  if (el instanceof HTMLInputElement) {
+    return TEXT_INPUT_TYPES.has(el.type) && !el.readOnly && !el.disabled && !/one-time-code/i.test(el.autocomplete);
+  }
+  if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled;
+  return el instanceof HTMLElement && el.isContentEditable;
+}

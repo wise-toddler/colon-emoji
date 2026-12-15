@@ -1,0 +1,71 @@
+// Pure emoji search: ranks rows of data/emoji.json against a typed ":query" the way WhatsApp does (names + keywords).
+
+/** One row of data/emoji.json: emoji, CLDR label, shortcodes (GitHub's first), CLDR keywords. */
+export type Row = [emoji: string, label: string, codes: string[], tags: string[]];
+
+/** What the popup shows for one match. */
+export interface Hit {
+  e: string;
+  code: string;
+}
+
+interface Entry {
+  e: string;
+  code: string;
+  codes: string[];
+  label: string;
+  words: string[];
+  tags: string[];
+}
+
+export type Index = Entry[];
+
+// Lower is better; a row's score is its best field match.
+const EXACT = 0;
+const PREFIX = 1;
+const TAG_EXACT = 2;
+const WORD_PREFIX = 3;
+const TAG_PREFIX = 4;
+const SUBSTRING = 5;
+const NO_MATCH = Infinity;
+
+/** Builds the search index once per worker wake; rows stay in data order, which is the tie-break. */
+export function buildIndex(rows: Row[]): Index {
+  return rows.map(([e, label, codes, tags]) => {
+    const lower = label.toLowerCase();
+    return { e, code: codes[0] ?? lower.replace(/\W+/g, '_'), codes, label: lower, words: lower.split(/[\s:-]+/), tags };
+  });
+}
+
+/** Best score of one entry for query q (q is lowercase; qs is q with _ as spaces). */
+function score(x: Entry, q: string, qs: string): number {
+  let best = NO_MATCH;
+  for (const c of x.codes) {
+    if (c === q) return EXACT;
+    if (c.startsWith(q)) best = Math.min(best, PREFIX);
+    else if (c.split('_').some((p) => p.startsWith(q))) best = Math.min(best, WORD_PREFIX);
+    else if (c.includes(q)) best = Math.min(best, SUBSTRING);
+  }
+  if (x.label === qs) return EXACT;
+  if (x.label.startsWith(qs)) best = Math.min(best, PREFIX);
+  else if (x.words.some((w) => w.startsWith(qs))) best = Math.min(best, WORD_PREFIX);
+  else if (x.label.includes(qs)) best = Math.min(best, SUBSTRING);
+  for (const t of x.tags) {
+    if (t === q) best = Math.min(best, TAG_EXACT);
+    else if (t.startsWith(q)) best = Math.min(best, TAG_PREFIX);
+  }
+  return best;
+}
+
+/** Top `limit` matches for a query typed after ":" (case-insensitive). */
+export function search(index: Index, query: string, limit: number): Hit[] {
+  const q = query.toLowerCase();
+  const qs = q.replace(/_/g, ' ');
+  const scored: { s: number; i: number; x: Entry }[] = [];
+  index.forEach((x, i) => {
+    const s = score(x, q, qs);
+    if (s !== NO_MATCH) scored.push({ s, i, x });
+  });
+  scored.sort((a, b) => a.s - b.s || a.i - b.i);
+  return scored.slice(0, limit).map(({ x }) => ({ e: x.e, code: x.code }));
+}

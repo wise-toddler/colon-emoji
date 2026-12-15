@@ -1,0 +1,27 @@
+{
+  "name": "colon-emoji",
+  "version": "0.1.0",
+  "description": "WhatsApp-style :emoji autocomplete in any text box",
+  "scripts": {
+    "data": "node scripts/build-data.mjs",
+    "dev": "wxt",
+    "dev:edge": "wxt -b edge",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "nice -n 15 playwright test",
+    "postinstall": "wxt prepare"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "emojibase-data": "^18.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  },
+  "private": true
+}

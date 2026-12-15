@@ -1,0 +1,107 @@
+// One interface over the two kinds of text box: input/textarea (value + selection) and contenteditable (DOM ranges).
+import { fieldAnchor, rangeAnchor, type Anchor } from './caret';
+import { isEligible } from './skip';
+
+// How far back from the caret a ":query" token is looked for.
+const LOOKBACK = 64;
+
+export interface Field {
+  el: HTMLElement;
+  /** Text right before a collapsed caret, or null when text is selected or the caret is elsewhere. */
+  textBefore(): string | null;
+  /** Screen box of the `len` characters before the caret. */
+  anchor(len: number): Anchor;
+  /** Replaces the `len` characters before the caret with `text`, as if typed (undo and editor state keep working). */
+  replace(len: number, text: string): void;
+}
+
+/** Types `text` over the current selection the way the browser does; false if the page refused. */
+function insertText(text: string): boolean {
+  // execCommand is deprecated but is the one path that fires beforeinput/input that React, ProseMirror, Lexical and
+  // Draft.js all follow, and that lands on the undo stack.
+  return document.execCommand('insertText', false, text);
+}
+
+function inputField(el: HTMLInputElement | HTMLTextAreaElement): Field {
+  const caret = () => (el.selectionStart !== null && el.selectionStart === el.selectionEnd ? el.selectionStart : null);
+  return {
+    el,
+    textBefore: () => {
+      const c = caret();
+      return c === null ? null : el.value.slice(Math.max(0, c - LOOKBACK), c);
+    },
+    anchor: (len) => fieldAnchor(el, (caret() ?? 0) - len),
+    replace: (len, text) => {
+      const c = caret();
+      if (c === null) return;
+      el.setSelectionRange(c - len, c);
+      if (insertText(text)) return;
+      el.setRangeText(text, c - len, c, 'end');
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    },
+  };
+}
+
+/** The selection that holds the caret, including inside shadow roots (Chromium's ShadowRoot.getSelection). */
+function selectionFor(el: HTMLElement): Selection | null {
+  const root = el.getRootNode() as Document | (ShadowRoot & { getSelection?: () => Selection | null });
+  return (root instanceof ShadowRoot && root.getSelection?.()) || document.getSelection();
+}
+
+/** The text node holding a collapsed caret inside `el`, with the caret's offset. */
+function caretText(el: HTMLElement): { node: Text; offset: number; sel: Selection } | null {
+  const sel = selectionFor(el);
+  if (!sel || !sel.isCollapsed || !sel.focusNode) return null;
+  const node = sel.focusNode;
+  if (node.nodeType !== Node.TEXT_NODE || !el.contains(node)) return null;
+  return { node: node as Text, offset: sel.focusOffset, sel };
+}
+
+function editableField(el: HTMLElement): Field {
+  const tokenRange = (len: number) => {
+    const c = caretText(el);
+    if (!c) return null;
+    const range = document.createRange();
+    range.setStart(c.node, Math.max(0, c.offset - len));
+    range.setEnd(c.node, c.offset);
+    return { range, sel: c.sel };
+  };
+  return {
+    el,
+    textBefore: () => {
+      const c = caretText(el);
+      return c ? c.node.data.slice(Math.max(0, c.offset - LOOKBACK), c.offset) : null;
+    },
+    anchor: (len) => {
+      const t = tokenRange(len);
+      return t ? rangeAnchor(t.range, el) : rangeAnchor(document.createRange(), el);
+    },
+    replace: (len, text) => {
+      const t = tokenRange(len);
+      if (!t) return;
+      t.sel.removeAllRanges();
+      t.sel.addRange(t.range);
+      if (insertText(text)) return;
+      t.range.deleteContents();
+      const node = document.createTextNode(text);
+      t.range.insertNode(node);
+      t.sel.collapse(node, text.length);
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    },
+  };
+}
+
+/** The editing host of a contenteditable node (the outermost editable ancestor). */
+function editingHost(el: HTMLElement): HTMLElement {
+  let host = el;
+  while (host.parentElement?.isContentEditable) host = host.parentElement;
+  return host;
+}
+
+/** The text box an event came from (looking inside shadow DOM), if colon-emoji may complete in it. */
+export function fieldFrom(e: Event): Field | null {
+  const t = e.composedPath()[0];
+  if (!(t instanceof Element) || !isEligible(t)) return null;
+  if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return inputField(t);
+  return editableField(editingHost(t as HTMLElement));
+}

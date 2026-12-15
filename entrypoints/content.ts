@@ -1,0 +1,123 @@
+// Watches typing for ":query", asks the background worker for matches and swaps the token for the picked emoji.
+import { browser } from 'wxt/browser';
+import { defineContentScript } from 'wxt/utils/define-content-script';
+import { fieldFrom, type Field } from '../lib/field';
+import { isOwnEvent, removeHost } from '../lib/host';
+import { Popup } from '../lib/popup';
+import type { Hit } from '../lib/search';
+import { SKIP_SITES } from '../lib/skip';
+import { findTrigger } from '../lib/trigger';
+
+// Keys that move the caret away from the token: the list closes and the key does its usual job.
+const CLOSERS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
+
+export default defineContentScript({
+  matches: ['http://*/*', 'https://*/*'],
+  excludeMatches: SKIP_SITES,
+  allFrames: true,
+  matchAboutBlank: true,
+  matchOriginAsFallback: true,
+  // document_start so our capture keydown listener runs before the page's own (Enter must pick, not send).
+  runAt: 'document_start',
+  main() {
+    let field: Field | null = null;
+    let tokenLen = 0;
+    let seq = 0;
+    let swallowed: string | null = null;
+    const popup = new Popup(pick);
+
+    function close(): void {
+      seq++;
+      field = null;
+      popup.hide();
+    }
+
+    function pick(hit: Hit): void {
+      const f = field;
+      const len = tokenLen;
+      close();
+      f?.replace(len, hit.e);
+    }
+
+    /** Asks the worker for matches; [] when it can't answer (and stops for good if the extension went away). */
+    async function ask(q: string): Promise<Hit[]> {
+      try {
+        const hits: unknown = await browser.runtime.sendMessage({ type: 'search', q });
+        return Array.isArray(hits) ? hits : [];
+      } catch {
+        if (!browser.runtime?.id) dispose();
+        return [];
+      }
+    }
+
+    async function update(f: Field): Promise<void> {
+      const before = f.textBefore();
+      const t = before === null ? null : findTrigger(before);
+      if (!t) return close();
+      const my = ++seq;
+      const hits = await ask(t.query);
+      if (my !== seq) return; // a newer keystroke (or a close) came in while the worker answered
+      if (!hits.length) return close();
+      field = f;
+      tokenLen = t.length;
+      popup.show(hits, f.anchor(t.length));
+    }
+
+    function onInput(e: Event): void {
+      if ((e as InputEvent).isComposing) return;
+      const f = fieldFrom(e);
+      if (f) void update(f);
+      else if (popup.isOpen) close();
+    }
+
+    function onKeyDown(e: KeyboardEvent): void {
+      if (!popup.isOpen || e.isComposing) return;
+      if (CLOSERS.has(e.key)) return close();
+      const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (e.key === 'ArrowDown') popup.move(1);
+      else if (e.key === 'ArrowUp') popup.move(-1);
+      else if (e.key === 'Escape') close();
+      else if ((e.key === 'Enter' && plain) || e.key === 'Tab') {
+        const hit = popup.current();
+        if (hit) pick(hit);
+      } else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      swallowed = e.key;
+    }
+
+    /** Hides the keypress/keyup of a key the list used, so pages that send on keyup don't fire too. */
+    function onKeyRest(e: KeyboardEvent): void {
+      if (e.key !== swallowed) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.type === 'keyup') swallowed = null;
+    }
+
+    function onAway(e: Event): void {
+      if (popup.isOpen && !isOwnEvent(e)) close();
+    }
+
+    function onScroll(): void {
+      if (popup.isOpen && field) popup.moveTo(field.anchor(tokenLen));
+    }
+
+    const listeners: [string, EventListener][] = [
+      ['input', onInput as EventListener],
+      ['keydown', onKeyDown as EventListener],
+      ['keypress', onKeyRest as EventListener],
+      ['keyup', onKeyRest as EventListener],
+      ['mousedown', onAway],
+      ['focusout', onAway],
+      ['scroll', onScroll],
+      ['resize', onAway],
+    ];
+    for (const [type, fn] of listeners) window.addEventListener(type, fn, true);
+
+    function dispose(): void {
+      for (const [type, fn] of listeners) window.removeEventListener(type, fn, true);
+      close();
+      removeHost();
+    }
+  },
+});
