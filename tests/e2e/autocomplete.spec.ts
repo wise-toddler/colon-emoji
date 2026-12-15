@@ -1,4 +1,4 @@
-import { clickRow, expect, ORIGIN, rows, test } from './fixtures';
+import { clickRow, expect, ORIGIN, rows, session, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto(`${ORIGIN}/`);
@@ -130,4 +130,61 @@ test('Escape before the list arrives cancels it', async ({ page }) => {
 test('the list follows the latest keystroke', async ({ page }) => {
   await burst(page, [':jo', ':joy_c']);
   expect((await rows(page))?.[0]).toBe('😹 :joy_cat:');
+});
+
+test('IME: starting a composition closes the list, so Enter/Tab stay with the IME', async ({ page }) => {
+  await page.locator('#inp').pressSequentially(':jo');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  const cdp = await session(page);
+  await cdp.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 });
+  await expect.poll(() => rows(page)).toBeNull();
+  await cdp.send('Input.insertText', { text: 'か' });
+  await expect(page.locator('#inp')).toHaveValue(':joか');
+});
+
+test('IME: a ":smile" committed by an IME opens the list', async ({ page }) => {
+  await page.locator('#inp').focus();
+  const cdp = await session(page);
+  await cdp.send('Input.imeSetComposition', { text: ':smile', selectionStart: 6, selectionEnd: 6 });
+  await page.waitForTimeout(200);
+  expect(await rows(page)).toBeNull(); // nothing while composing
+  await cdp.send('Input.insertText', { text: ':smile' });
+  await expect.poll(async () => (await rows(page))?.[0]).toBe('😄 :smile:');
+});
+
+test('open shadow root: input and contenteditable both work', async ({ page }) => {
+  await page.goto(`${ORIGIN}/shadow`);
+  await page.locator('#si').pressSequentially('yo :fire');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe('🔥 :fire:');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#si')).toHaveValue('yo 🔥');
+  await page.locator('#sce').click();
+  await page.keyboard.type('gg :tada');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe('🎉 :tada:');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#sce')).toHaveText('gg 🎉');
+});
+
+for (const where of ['tiny', 'off', 'ht'] as const) {
+  test(`hidden key-catcher (${where}): no list, and Enter reaches the page`, async ({ page }) => {
+    await page.goto(`${ORIGIN}/hidden`);
+    const frame = where === 'ht' ? page.mainFrame() : await (await page.locator(`#${where}`).elementHandle())!.contentFrame();
+    const target = where === 'ht' ? '#ht' : where === 'tiny' ? 'body' : '#t';
+    await frame!.locator(target).focus();
+    await page.keyboard.type('ok :smi');
+    await page.waitForTimeout(300);
+    expect(await rows(page)).toBeNull();
+    await page.keyboard.press('Enter');
+    expect(await frame!.evaluate(() => (window as unknown as { enters: number }).enters)).toBe(1);
+  });
+}
+
+test('keys are not stolen once the field has scrolled off screen', async ({ page }) => {
+  await page.addStyleTag({ content: 'body { min-height: 5000px }' });
+  await page.locator('#inp').pressSequentially(':jo');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await page.evaluate(() => window.scrollTo(0, 3000));
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#inp')).toHaveValue(':jo');
+  expect(await rows(page)).toBeNull();
 });

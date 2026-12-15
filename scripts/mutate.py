@@ -7,6 +7,12 @@ MUTANTS = [
     ("colon anywhere triggers", "lib/trigger.ts", "(?:^|[\\\\s(\\\\[{\"'])", "", "no list for"),
     ("no mousedown preventDefault", "lib/popup.ts", "box.addEventListener('mousedown', (e) => e.preventDefault());", "", "clicking a row"),
     ("no stale-answer drop", "entrypoints/content.ts", "      if (my !== seq) return;", "      ", "late answer"),
+    ("no close on compositionstart", "entrypoints/content.ts", "if (e.type === 'compositionstart') close();\n      else onInput(e);", "if (e.type !== 'compositionstart') onInput(e);", "starting a composition"),
+    ("no re-check on compositionend", "entrypoints/content.ts", "      else onInput(e);", "", "committed by an IME"),
+    ("onScreen always true", "lib/field.ts", "export function onScreen(el: Element): boolean {", "export function onScreen(el: Element): boolean {\n  return true;", "hidden key-catcher"),
+    ("frames not checked", "lib/field.ts", "  while (w !== w.parent) {", "  while (false) {", "hidden key-catcher \\(off\\)"),
+    ("keydown steals while offscreen", "entrypoints/content.ts", " || !onScreen(field.el)) {", ") {", "scrolled off screen"),
+    ("content script error is seen", "entrypoints/content.ts", "  main() {", "  main() {\n    setTimeout(() => { throw new Error('cs-boom'); });", "input: "),
     ("Escape before answer ignored", "entrypoints/content.ts", "if (e.key === 'Escape' || CLOSERS.has(e.key)) seq++;", "", "Escape before"),
 ]
 bad = 0

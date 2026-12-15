@@ -7,6 +7,9 @@ export const SKIP_SITES = [
   '*://discord.com/*',
   '*://github.com/*',
   '*://gist.github.com/*',
+  // Canvas editors that read keys from a hidden text box: a list there would be invisible but still eat Enter.
+  '*://docs.google.com/*',
+  '*://*.figma.com/*',
 ];
 
 const TEXT_INPUT_TYPES = new Set(['text', 'search']);

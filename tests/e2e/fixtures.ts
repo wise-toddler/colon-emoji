@@ -1,6 +1,6 @@
 // Playwright fixtures: a throwaway Chromium profile with the built extension, local fixture pages, and a reader for
 // the popup (it lives in a closed shadow root, which only CDP's pierce can see).
-import { test as base, chromium, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
+import { test as base, chromium, expect, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 import path from 'node:path';
 
 const EXT = path.resolve(import.meta.dirname, '../../.output/chrome-mv3');
@@ -35,9 +35,39 @@ const MAIN = `<!doctype html><meta charset="utf-8">
 const FRAME = `<!doctype html><meta charset="utf-8">
 <iframe id="f" srcdoc="<textarea id='t'></textarea>"></iframe>`;
 
-const PAGES: Record<string, string> = { '/': MAIN, '/frame': FRAME };
+// Inputs inside an open shadow root (web components).
+const SHADOW = `<!doctype html><meta charset="utf-8">
+<x-box></x-box>
+<script>
+  customElements.define('x-box', class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).innerHTML =
+        '<input id="si" type="text"><div id="sce" contenteditable="true" style="min-height:24px;border:1px solid #999"></div>';
+    }
+  });
+</script>`;
 
-export const test = base.extend<{ context: BrowserContext }>({
+// Hidden key-catchers like Google Docs (1px offscreen iframe) and Figma (1px text box): the list must never show
+// there, and Enter must reach the page. Each frame counts the Enters it sees.
+const COUNT = 'window.enters=0;document.addEventListener("keydown",e=>{if(e.key==="Enter")window.enters++})';
+const HIDDEN = `<!doctype html><meta charset="utf-8">
+<textarea id="ht" style="position:absolute;left:10px;top:10px;width:1px;height:1px;opacity:0;border:0;padding:0"></textarea>
+<script>
+  ${COUNT};
+  for (const [id, size, body] of [['tiny', 'width:1px;height:1px', '<body contenteditable="true"></body>'],
+                                   ['off', 'width:300px;height:150px', '<textarea id="t"></textarea>']]) {
+    const f = document.createElement('iframe');
+    f.id = id;
+    f.style.cssText = 'position:absolute;left:-10000px;top:0;border:0;' + size;
+    f.srcdoc = body + '<script>${COUNT}<' + '/script>';
+    document.body.append(f);
+  }
+</script>`;
+
+const PAGES: Record<string, string> = { '/': MAIN, '/frame': FRAME, '/shadow': SHADOW, '/hidden': HIDDEN };
+
+export const test = base.extend<{ context: BrowserContext; page: Page }>({
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
@@ -50,6 +80,15 @@ export const test = base.extend<{ context: BrowserContext }>({
     if (!context.serviceWorkers().length) await context.waitForEvent('serviceworker');
     await use(context);
     await context.close();
+  },
+  // Every test also proves the extension logged no errors on the page.
+  page: async ({ context }, use) => {
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('console', (m) => void (m.type() === 'error' && errors.push(m.text())));
+    page.on('pageerror', (e) => void errors.push(e.message));
+    await use(page);
+    expect(errors, 'console errors').toEqual([]);
   },
 });
 export { expect } from '@playwright/test';
@@ -83,7 +122,7 @@ const attr = (n: DomNode, name: string) => {
   return i % 2 === 0 ? a[i + 1] : undefined;
 };
 
-async function session(page: Page): Promise<CDPSession> {
+export async function session(page: Page): Promise<CDPSession> {
   let cdp = sessions.get(page);
   if (!cdp) {
     cdp = await page.context().newCDPSession(page);

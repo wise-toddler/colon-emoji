@@ -1,7 +1,7 @@
 // Watches typing for ":query", asks the background worker for matches and swaps the token for the picked emoji.
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
-import { fieldFrom, type Field } from '../lib/field';
+import { fieldFrom, onScreen, type Field } from '../lib/field';
 import { isOwnEvent, removeHost } from '../lib/host';
 import { Popup } from '../lib/popup';
 import type { Hit } from '../lib/search';
@@ -53,7 +53,7 @@ export default defineContentScript({
     async function update(f: Field): Promise<void> {
       const before = f.textBefore();
       const t = before === null ? null : findTrigger(before);
-      if (!t) return close();
+      if (!t || !onScreen(f.el)) return close(); // layout is read only once a ":xx" token is there
       const my = ++seq;
       const hits = await ask(t.query);
       if (my !== seq) return; // a newer keystroke (or a close) came in while the worker answered
@@ -72,8 +72,10 @@ export default defineContentScript({
 
     function onKeyDown(e: KeyboardEvent): void {
       if (e.isComposing) return;
-      if (!popup.isOpen) {
-        if (e.key === 'Escape' || CLOSERS.has(e.key)) seq++; // a list still on its way must not open after this
+      // Steal keys only while the list is really there: shown, with a selection, its field still on screen.
+      if (!popup.isOpen || !popup.current() || !field || !onScreen(field.el)) {
+        if (popup.isOpen) close();
+        else if (e.key === 'Escape' || CLOSERS.has(e.key)) seq++; // a list still on its way must not open after this
         return;
       }
       if (CLOSERS.has(e.key)) return close();
@@ -98,6 +100,12 @@ export default defineContentScript({
       if (e.type === 'keyup') swallowed = null;
     }
 
+    /** IME composition (Japanese, Chinese, Hindi transliteration) owns Enter/Tab until it ends; then look again. */
+    function onCompose(e: Event): void {
+      if (e.type === 'compositionstart') close();
+      else onInput(e);
+    }
+
     function onAway(e: Event): void {
       if (popup.isOpen && !isOwnEvent(e)) close();
     }
@@ -108,6 +116,8 @@ export default defineContentScript({
 
     const listeners: [string, EventListener][] = [
       ['input', onInput as EventListener],
+      ['compositionstart', onCompose],
+      ['compositionend', onCompose],
       ['keydown', onKeyDown as EventListener],
       ['keypress', onKeyRest as EventListener],
       ['keyup', onKeyRest as EventListener],

@@ -98,6 +98,33 @@ function editingHost(el: HTMLElement): HTMLElement {
   return host;
 }
 
+// Smaller than this (px) is a hidden key-catcher (Google Docs, Figma), not a box someone is looking at.
+const MIN_BOX = 4;
+const MIN_FRAME = 40;
+
+/** True when `r` has a real size and overlaps the `w`-by-`h` viewport. */
+function visibleIn(r: DOMRect, w: number, h: number, min: number): boolean {
+  return r.width >= min && r.height >= min && r.right > 0 && r.bottom > 0 && r.left < w && r.top < h;
+}
+
+/** True when the field, and every same-origin frame around it, is on screen at a real size. */
+export function onScreen(el: Element): boolean {
+  if (!visibleIn(el.getBoundingClientRect(), innerWidth, innerHeight, MIN_BOX)) return false;
+  let w: Window = window;
+  while (w !== w.parent) {
+    let frame: Element | null;
+    try {
+      frame = w.frameElement; // null (or a throw) for a cross-origin parent: its layout is not ours to read
+    } catch {
+      frame = null;
+    }
+    if (!frame) return w.innerWidth >= MIN_FRAME && w.innerHeight >= MIN_FRAME;
+    if (!visibleIn(frame.getBoundingClientRect(), w.parent.innerWidth, w.parent.innerHeight, MIN_FRAME)) return false;
+    w = w.parent;
+  }
+  return true;
+}
+
 /** The text box an event came from (looking inside shadow DOM), if colon-emoji may complete in it. */
 export function fieldFrom(e: Event): Field | null {
   const t = e.composedPath()[0];
