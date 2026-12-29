@@ -24,12 +24,28 @@ export default defineContentScript({
     let tokenLen = 0;
     let seq = 0;
     let swallowed: string | null = null;
+    // The token whose list is shown or on its way, re-checked when the selection moves without an input event.
+    let watching: { f: Field; token: string } | null = null;
+    let recheckQueued = false;
     const popup = new Popup((hit) => void pick(hit));
 
     function close(): void {
       seq++;
       field = null;
+      watching = null;
       popup.hide();
+    }
+
+    /** While a list is shown or on its way: if the token changed with no input event (an editor that handles
+     * Backspace itself, a late render, cut, undo, the page clearing the box), look again, at most once a frame. */
+    function onSelectionChange(): void {
+      if (!watching || recheckQueued) return;
+      recheckQueued = true;
+      requestAnimationFrame(() => {
+        recheckQueued = false;
+        const w = watching;
+        if (w && !w.f.textBefore()?.endsWith(w.token)) void update(w.f);
+      });
     }
 
     /** Swaps the token for the emoji; false (nothing changed) when the token is no longer at the caret. */
@@ -57,6 +73,7 @@ export default defineContentScript({
       // Layout and ancestors are read only once a ":xx" token is there.
       if (!t || !onScreen(f.el) || inCodeEditor(f.el)) return close();
       const my = ++seq;
+      watching = { f, token: (before ?? '').slice(-t.length) };
       const hits = await ask(t.query);
       if (my !== seq) return; // a newer keystroke (or a close) came in while the worker answered
       if (!hits.length) return close();
@@ -135,6 +152,7 @@ export default defineContentScript({
       ['focusout', onAway],
       ['scroll', onScroll],
       ['resize', onAway],
+      ['selectionchange', onSelectionChange],
     ];
     for (const [type, fn] of listeners) window.addEventListener(type, fn, true);
 

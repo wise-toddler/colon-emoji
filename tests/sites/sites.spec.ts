@@ -104,3 +104,23 @@ for (const site of SITES) {
     console.log(`${site.name}: list ok, 🔥 inserted, next Enter new line: ${newline}`);
   });
 }
+
+// The bug he hit on Instagram (Lexical): backspacing the whole token must close the list, and Enter is the editor's again.
+test('Lexical playground: backspacing the token closes the list', async ({ context }) => {
+  test.setTimeout(90_000);
+  const page = await context.newPage();
+  await page.goto('https://playground.lexical.dev/', { waitUntil: 'domcontentloaded' });
+  const editor = page.locator('.ContentEditable__root').first();
+  await editor.waitFor({ timeout: 30_000 });
+  await editor.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' :fire', { delay: 40 });
+  await expect.poll(async () => (await rows(page))?.[0], { timeout: 5_000 }).toBe('🔥 :fire:');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+  await expect.poll(() => rows(page), { timeout: 3_000 }).toBeNull();
+  const before = (await editor.innerText()).split('\n').length;
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('x');
+  await expect.poll(async () => (await editor.innerText()).split('\n').length).toBeGreaterThan(before);
+  console.log('Lexical playground: backspace closed the list, Enter made a new line');
+});

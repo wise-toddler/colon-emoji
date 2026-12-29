@@ -44,6 +44,26 @@ const MAIN = `<!doctype html><meta charset="utf-8">
     getSelection().collapse(t, r.startOffset + e.data.length);
   });
 </script>
+<div id="kd" contenteditable="true" style="min-height:24px;border:1px solid #999;white-space:pre-wrap"></div>
+<div id="late" contenteditable="true" style="min-height:24px;border:1px solid #999;white-space:pre-wrap"></div>
+<script>
+  // Removes the character before the caret by hand (no input event), the way model-driven editors do.
+  const backspace = (ed) => {
+    const sel = getSelection();
+    const t = sel.focusNode, o = sel.focusOffset;
+    if (!t || t.nodeType !== 3 || o === 0 || !ed.contains(t)) return;
+    t.data = t.data.slice(0, o - 1) + t.data.slice(o);
+    sel.collapse(t, o - 1);
+  };
+  // Lexical-style: Backspace is handled (and cancelled) in keydown.
+  kd.addEventListener('keydown', (e) => { if (e.key === 'Backspace') { e.preventDefault(); backspace(kd); } });
+  // Cancels the delete's beforeinput and applies it later (a slow render), after any 0 ms re-check has looked.
+  late.addEventListener('beforeinput', (e) => {
+    if (e.inputType !== 'deleteContentBackward') return;
+    e.preventDefault();
+    setTimeout(() => backspace(late), 30);
+  });
+</script>
 <div class="cm-editor"><div id="code" contenteditable="true" style="min-height:24px;border:1px solid #999"></div></div>
 <script>
   // A chat box that sends on Enter (keydown on the field, like most chat apps).
@@ -75,7 +95,12 @@ const SHADOW = `<!doctype html><meta charset="utf-8">
     constructor() {
       super();
       this.attachShadow({ mode: 'open' }).innerHTML =
-        '<input id="si" type="text"><div id="sce" contenteditable="true" style="min-height:24px;border:1px solid #999"></div>';
+        '<input id="si" type="text"><div id="sce" contenteditable="true" style="min-height:24px;border:1px solid #999"></div>' +
+        '<input id="sbk" type="text">';
+      const sbk = this.shadowRoot.getElementById('sbk');
+      sbk.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace') { e.preventDefault(); sbk.value = sbk.value.slice(0, -1); }
+      });
     }
   });
 </script>`;

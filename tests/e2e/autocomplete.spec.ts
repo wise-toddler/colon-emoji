@@ -136,10 +136,12 @@ test('IME: starting a composition closes the list, so Enter/Tab stay with the IM
   await page.locator('#inp').pressSequentially(':jo');
   await expect.poll(() => rows(page)).not.toBeNull();
   const cdp = await session(page);
-  await cdp.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 });
-  await expect.poll(() => rows(page)).toBeNull();
-  await cdp.send('Input.insertText', { text: 'か' });
-  await expect(page.locator('#inp')).toHaveValue(':joか');
+  // A romaji IME shows the latin letter while composing: ":joy" is still a token, yet no list until it commits.
+  await cdp.send('Input.imeSetComposition', { text: 'y', selectionStart: 1, selectionEnd: 1 });
+  await page.waitForTimeout(200);
+  expect(await rows(page)).toBeNull();
+  await cdp.send('Input.insertText', { text: 'y' });
+  await expect(page.locator('#inp')).toHaveValue(':joy');
 });
 
 test('IME: a ":smile" committed by an IME opens the list', async ({ page }) => {
@@ -236,4 +238,30 @@ test('an editor that inserts on beforeinput without cancelling gets one emoji, n
   await expect.poll(async () => (await rows(page))?.[0]).toBe('🔥 :fire:');
   await page.keyboard.press('Enter');
   await expect(page.locator('#sloppy')).toHaveText('wow 🔥');
+});
+
+for (const id of ['kd', 'late'] as const) {
+  test(`backspacing the token in an editor that fires no input event closes the list (${id})`, async ({ page }) => {
+    await page.locator(`#${id}`).click();
+    await page.keyboard.type('so :fir');
+    await expect.poll(async () => (await rows(page))?.[0]).toBe('🔥 :fire:');
+    await page.keyboard.press('Backspace');
+    await expect(page.locator(`#${id}`)).toHaveText('so :fi');
+    await expect.poll(() => rows(page)).not.toBeNull(); // ":fi" still has matches
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await expect(page.locator(`#${id}`)).toHaveText('so :');
+    await expect.poll(() => rows(page)).toBeNull();
+    await page.keyboard.press('Enter'); // and Enter is the editor's again
+    await expect.poll(() => page.locator(`#${id}`).innerText()).toContain('\n');
+  });
+}
+
+test('backspacing the token in a shadow-DOM input the page edits itself closes the list', async ({ page }) => {
+  await page.goto(`${ORIGIN}/shadow`);
+  await page.locator('#sbk').pressSequentially('so :fir');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe('🔥 :fire:');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
+  await expect(page.locator('#sbk')).toHaveValue('so :');
+  await expect.poll(() => rows(page)).toBeNull();
 });

@@ -1,6 +1,6 @@
 {
   "name": "colon-emoji",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "WhatsApp-style :emoji autocomplete in any text box",
   "scripts": {
     "data": "node scripts/build-data.mjs",

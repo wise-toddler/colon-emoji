@@ -19,6 +19,7 @@ MUTANTS = [
     ("uncancelled beforeinput insert ignored", "lib/field.ts", "return cancelled || range.toString() !== token;", "return cancelled;", "not two"),
     ("cancelled beforeinput not watched", "entrypoints/content.ts", "      ['beforeinput', onBeforeInput],\n", "", "model-driven"),
     ("Enter swallowed when token gone", "entrypoints/content.ts", "if (!hit || !pick(hit)) return close();", "if (hit) pick(hit);", "not swallowed"),
+    ("no selectionchange re-check", "entrypoints/content.ts", "      ['selectionchange', onSelectionChange],\n", "", "fires no input event"),
     ("Escape before answer ignored", "entrypoints/content.ts", "if (e.key === 'Escape' || CLOSERS.has(e.key)) seq++;", "", "Escape before"),
 ]
 bad = 0
