@@ -30,6 +30,9 @@ MUTANTS = [
     ("SVG accepted", "entrypoints/options/main.ts", "  if (!TYPES.includes(blob.type)) throw new Error('Use a PNG, GIF, WebP or JPG picture');\n", "", "refuses"),
     ("GIF size not capped", "entrypoints/options/main.ts", "blob.type === 'image/gif' && blob.size > MAX_IMAGE_BYTES", "false", "refuses"),
     ("hidden rows shown", "entrypoints/options/style.css", "[hidden] { display: none !important; }", "", "never both"),
+    ("off list ignored", "entrypoints/background.ts", "        if ([hostOf(top), hostOf(sender.url)].some((h) => isOff(off, h))) return sendResponse([]);\n", "", "switch turns the list off|also covers"),
+    ("off goes by the frame only", "entrypoints/background.ts", "[hostOf(top), hostOf(sender.url)]", "[hostOf(sender.url)]", "also covers its iframes"),
+    ("off not followed live", "entrypoints/background.ts", "    if (changes[OFF_KEY]) off = parseOff(changes[OFF_KEY].newValue);", "", "without a reload"),
     ("⚙ does nothing", "lib/popup.ts", "() => this.actions.settings()", "() => undefined", "opens My emoji"),
     ("Escape before answer ignored", "entrypoints/content.ts", "        else if (e.key === 'Escape' && watching) dismiss(); // a list on its way must not open after Esc\n", "", "Escape before"),
 ]

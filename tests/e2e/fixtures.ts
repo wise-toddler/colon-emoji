@@ -1,6 +1,6 @@
 // Playwright fixtures: a throwaway Chromium profile with the built extension, local fixture pages, and a reader for
 // the popup (it lives in a closed shadow root, which only CDP's pierce can see).
-import { test as base, chromium, expect, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
+import { test as base, chromium, expect, type BrowserContext, type CDPSession, type Frame, type Page } from '@playwright/test';
 import path from 'node:path';
 
 const EXT = path.resolve(import.meta.dirname, '../../.output/chrome-mv3');
@@ -159,7 +159,14 @@ const HIDDEN = `<!doctype html><meta charset="utf-8">
 // A page whose CSP blocks every image load: the list's thumbnails must still show (they're drawn, not loaded).
 const CSP = `<!doctype html><meta charset="utf-8"><div id="ce" contenteditable="true" style="min-height:24px"></div>`;
 
-const PAGES: Record<string, string> = { '/': MAIN, '/frame': FRAME, '/shadow': SHADOW, '/hidden': HIDDEN, '/csp': CSP };
+// A page with a cross-origin iframe (other.test) holding a textarea.
+const XFRAME = `<!doctype html><meta charset="utf-8"><iframe id="f" src="http://other.test/x"></iframe>`;
+export const OTHER = 'http://other.test';
+const OTHER_PAGE = `<!doctype html><meta charset="utf-8"><textarea id="t"></textarea>`;
+
+const PAGES: Record<string, string> = {
+  '/': MAIN, '/frame': FRAME, '/shadow': SHADOW, '/hidden': HIDDEN, '/csp': CSP, '/xframe': XFRAME,
+};
 const HEADERS: Record<string, Record<string, string>> = { '/csp': { 'content-security-policy': "img-src 'none'" } };
 
 export const test = base.extend<{ context: BrowserContext; page: Page }>({
@@ -173,6 +180,7 @@ export const test = base.extend<{ context: BrowserContext; page: Page }>({
       const path = new URL(route.request().url()).pathname;
       return route.fulfill({ contentType: 'text/html', body: PAGES[path] ?? '', headers: HEADERS[path] ?? {} });
     });
+    await context.route(`${OTHER}/**`, (route) => route.fulfill({ contentType: 'text/html', body: OTHER_PAGE }));
     if (!context.serviceWorkers().length) await context.waitForEvent('serviceworker');
     await use(context);
     await context.close();
@@ -199,7 +207,7 @@ interface DomNode {
   contentDocument?: DomNode;
 }
 
-const sessions = new WeakMap<Page, CDPSession>();
+const sessions = new WeakMap<Page | Frame, CDPSession>();
 
 function find(node: DomNode, hit: (n: DomNode) => boolean): DomNode | null {
   if (hit(node)) return node;
@@ -218,11 +226,13 @@ const attr = (n: DomNode, name: string) => {
   return i % 2 === 0 ? a[i + 1] : undefined;
 };
 
-export async function session(page: Page): Promise<CDPSession> {
-  let cdp = sessions.get(page);
+/** A CDP session for a page, or for a cross-origin iframe (its own process: the page's DOM doesn't include it). */
+export async function session(target: Page | Frame): Promise<CDPSession> {
+  let cdp = sessions.get(target);
   if (!cdp) {
-    cdp = await page.context().newCDPSession(page);
-    sessions.set(page, cdp);
+    const context = 'context' in target ? target.context() : target.page().context();
+    cdp = await context.newCDPSession(target);
+    sessions.set(target, cdp);
   }
   return cdp;
 }
@@ -240,8 +250,8 @@ async function openList(cdp: CDPSession): Promise<DomNode | null> {
   return box && find(box, (n) => attr(n, 'role') === 'listbox');
 }
 
-/** The open popup's rows as "😂 :joy:", or null when no popup shows. */
-export async function rows(page: Page): Promise<string[] | null> {
+/** The open popup's rows as "😂 :joy:", or null when no popup shows (pass the frame for a cross-origin iframe). */
+export async function rows(page: Page | Frame): Promise<string[] | null> {
   const list = await openList(await session(page));
   return list ? (list.children ?? []).map(text) : null;
 }
@@ -333,4 +343,13 @@ export async function makePng(page: Page, color = '#e33'): Promise<Buffer> {
     return cv.toDataURL('image/png');
   }, color);
   return Buffer.from(url.split(',')[1]!, 'base64');
+}
+
+/** The browser's id for `page`'s tab (it's brought to the front, then asked from the extension's worker). */
+export async function tabIdOf(context: BrowserContext, page: Page): Promise<number> {
+  await page.bringToFront();
+  return context.serviceWorkers()[0]!.evaluate(async () => {
+    const { chrome } = globalThis as unknown as { chrome: { tabs: { query(q: object): Promise<{ id?: number }[]> } } };
+    return (await chrome.tabs.query({ active: true }))[0]!.id!;
+  });
 }

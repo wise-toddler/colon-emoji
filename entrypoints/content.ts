@@ -12,6 +12,12 @@ import { findTrigger } from '../lib/trigger';
 // Keys that move the caret away from the token: the list closes and the key does its usual job.
 const CLOSERS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 
+/** The top page's origin, which "off for this site" goes by (an iframe's own URL may be a widget or about:srcdoc). */
+function topOrigin(): string {
+  const a = location.ancestorOrigins;
+  return a?.length ? (a.item(a.length - 1) ?? location.origin) : location.origin;
+}
+
 export default defineContentScript({
   matches: ['http://*/*', 'https://*/*'],
   excludeMatches: SKIP_SITES,
@@ -21,6 +27,7 @@ export default defineContentScript({
   // document_start so our capture keydown listener runs before the page's own (Enter must pick, not send).
   runAt: 'document_start',
   main() {
+    const top = topOrigin();
     let field: Field | null = null;
     let tokenLen = 0;
     let seq = 0;
@@ -93,7 +100,7 @@ export default defineContentScript({
     /** Asks the worker for matches; [] when it can't answer (and stops for good if the extension went away). */
     async function ask(q: string, images: boolean): Promise<Hit[]> {
       try {
-        const hits: unknown = await browser.runtime.sendMessage({ type: 'search', q, images });
+        const hits: unknown = await browser.runtime.sendMessage({ type: 'search', q, images, top });
         return Array.isArray(hits) ? hits : [];
       } catch {
         if (!browser.runtime?.id) dispose();
@@ -196,8 +203,16 @@ export default defineContentScript({
     ];
     for (const [type, fn] of listeners) window.addEventListener(type, fn, true);
 
+    // The toolbar popup asks the top frame which site this is, for its "On for <site>" switch.
+    const onMessage = (msg: unknown, _sender: unknown, reply: (v: unknown) => void): undefined => {
+      if ((msg as { type?: unknown } | null)?.type === 'host' && window === window.top) reply(location.hostname);
+      return undefined;
+    };
+    browser.runtime.onMessage.addListener(onMessage);
+
     function dispose(): void {
       for (const [type, fn] of listeners) window.removeEventListener(type, fn, true);
+      browser.runtime.onMessage.removeListener(onMessage);
       close();
       removeHost();
     }

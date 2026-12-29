@@ -3,6 +3,7 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import rows from '../data/emoji.json';
 import { CUSTOM_KEY, imageKey, isImageData, parseCustoms, type Custom } from '../lib/custom';
+import { hostOf, isOff, OFF_KEY, parseOff } from '../lib/sites';
 import { buildIndex, search, type Index, type Row } from '../lib/search';
 
 const LIMIT = 8;
@@ -10,23 +11,32 @@ const MAX_QUERY = 64;
 
 export default defineBackground(() => {
   let customs: Custom[] = [];
+  let off: string[] = [];
   let index: Index | null = null;
 
-  const loaded = browser.storage.local.get(CUSTOM_KEY).then((v) => {
+  const loaded = browser.storage.local.get([CUSTOM_KEY, OFF_KEY]).then((v) => {
     customs = parseCustoms(v[CUSTOM_KEY]);
+    off = parseOff(v[OFF_KEY]);
   });
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !changes[CUSTOM_KEY]) return;
-    customs = parseCustoms(changes[CUSTOM_KEY].newValue);
-    index = null;
+    if (area !== 'local') return;
+    if (changes[CUSTOM_KEY]) {
+      customs = parseCustoms(changes[CUSTOM_KEY].newValue);
+      index = null;
+    }
+    if (changes[OFF_KEY]) off = parseOff(changes[OFF_KEY].newValue); // open tabs follow at their next keystroke
   });
 
   browser.runtime.onMessage.addListener((msg: unknown, sender, sendResponse) => {
     if (sender.id !== browser.runtime.id) return undefined;
-    const m = (msg ?? {}) as { type?: unknown; q?: unknown; images?: unknown; name?: unknown };
+    const m = (msg ?? {}) as { type?: unknown; q?: unknown; images?: unknown; name?: unknown; top?: unknown };
     if (m.type === 'search' && typeof m.q === 'string') {
       const q = m.q.slice(0, MAX_QUERY);
       void loaded.then(() => {
+        // Off for this site: the top page's (iframes send it: their own URL may be a widget or about:srcdoc), or the
+        // frame's own.
+        const top = typeof m.top === 'string' ? m.top : undefined;
+        if ([hostOf(top), hostOf(sender.url)].some((h) => isOff(off, h))) return sendResponse([]);
         index ??= buildIndex(rows as Row[], customs); // rebuilt on the first query after a wake or an edit
         sendResponse(search(index, q, LIMIT, m.images === true));
       });

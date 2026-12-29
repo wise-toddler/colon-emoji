@@ -1,0 +1,17 @@
+:root { color-scheme: light dark; --fg: #16181d; --muted: #5f6672; --line: #e3e6ea; --bg: #fff; --accent: #e8a10c; }
+@media (prefers-color-scheme: dark) { :root { --fg: #eceef1; --muted: #9aa1ad; --line: #2e333b; --bg: #1e2127; --accent: #f5b62a; } }
+body { margin: 0; width: 260px; padding: 14px 16px; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+h1 { font-size: 15px; margin: 0 0 10px; }
+.muted { color: var(--muted); margin: 8px 0; }
+code { background: var(--line); padding: 0 4px; border-radius: 4px; }
+.switch { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.switch b { word-break: break-all; }
+.switch input { position: absolute; opacity: 0; }
+.track { flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--line); position: relative; transition: background .15s; }
+.knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track .knob { left: 16px; }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+button { font: inherit; width: 100%; margin-top: 4px; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); cursor: pointer; }
+button:hover { border-color: var(--accent); }
