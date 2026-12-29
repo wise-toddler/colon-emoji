@@ -34,8 +34,12 @@ export default defineContentScript({
     const top = topOrigin();
     if (isSkipped(location.protocol.startsWith('http') ? location.href : top)) return;
     window.dispatchEvent(new Event(TAKEOVER));
-    let field: Field | null = null;
-    let tokenLen = 0;
+    // The token whose list is on screen (a pick replaces exactly this text, never a newer word's).
+    let shown: { f: Field; token: string } | null = null;
+    // Enter/Tab came while a newer word was still being looked up: pick that word's first hit when it arrives.
+    let held = false;
+    // While ours shows: closes it the moment the site's own emoji list comes up (no keystroke needed).
+    let siteWatch: MutationObserver | null = null;
     let seq = 0;
     let swallowed: string | null = null;
     // The token whose list is shown or on its way, re-checked when the selection moves without an input event.
@@ -51,9 +55,22 @@ export default defineContentScript({
 
     function close(): void {
       seq++;
-      field = null;
+      shown = null;
       watching = null;
+      held = false;
+      siteWatch?.disconnect();
+      siteWatch = null;
       popup.hide();
+    }
+
+    /** Shows `hits` for the token, and watches the field for the site's own list coming up. */
+    function show(f: Field, token: string, hits: Hit[]): void {
+      shown = { f, token };
+      popup.show(hits, token.slice(1), f.anchor(token.length));
+      siteWatch?.disconnect();
+      siteWatch = new MutationObserver(() => void (shown && siteListShowing(shown.f.el) && close()));
+      const attributeFilter = ['aria-controls', 'aria-owns', 'aria-expanded', 'aria-activedescendant'];
+      for (const n of [f.el, f.el.closest('[role="combobox"]')]) if (n) siteWatch.observe(n, { attributeFilter });
     }
 
     /** Closes the list and keeps it closed for the rest of this word. */
@@ -82,18 +99,20 @@ export default defineContentScript({
       });
     }
 
-    /** Swaps the token for the emoji; false (nothing changed) when the token is no longer at the caret. */
+    /** Swaps the shown list's token for the pick; false (nothing changed) when that token is no longer at the caret. */
     function pick(hit: Hit): boolean {
-      const f = field;
-      const len = tokenLen;
-      const token = watching?.token ?? '';
+      const s = shown;
       close();
-      if (!f || !token || !f.textBefore()?.endsWith(token)) return false;
+      return s ? pickFor(s.f, s.token, hit) : false;
+    }
+
+    function pickFor(f: Field, token: string, hit: Hit): boolean {
+      if (!f.textBefore()?.endsWith(token)) return false;
       if (hit.kind === 'image') {
         void pickImage(f, token, hit.code);
         return true;
       }
-      return f.replace(len, hit.e);
+      return f.replace(token.length, hit.e);
     }
 
     /** Fetches one of your images (only now: the list carries thumbnails) and pastes it in place of its token. */
@@ -138,11 +157,14 @@ export default defineContentScript({
         if (my !== seq) return;
       }
       // The site's own emoji list is showing: ours stays out. Not a dismiss: the next keystroke looks again, so where
-      // the site finds nothing (your own emoji, say), ours shows.
+      // the site finds nothing (your own emoji, say), ours shows. A held Enter/Tab is dropped with it.
       if (siteListShowing(f.el)) return close();
-      field = f;
-      tokenLen = t.length;
-      popup.show(hits, t.query, f.anchor(t.length));
+      if (held) {
+        close();
+        pickFor(f, token, hits[0]!);
+        return;
+      }
+      show(f, token, hits);
     }
 
     function onInput(e: Event): void {
@@ -155,22 +177,23 @@ export default defineContentScript({
     function onKeyDown(e: KeyboardEvent): void {
       if (e.isComposing) return;
       // Steal keys only while the list is really there: shown, with a selection, its field still on screen.
-      if (!popup.isOpen || !popup.current() || !field || !onScreen(field.el)) {
+      if (!popup.isOpen || !popup.current() || !shown || !onScreen(shown.f.el)) {
         if (popup.isOpen) close();
         else if (e.key === 'Escape' && watching) dismiss(); // a list on its way must not open after Esc
         else if (CLOSERS.has(e.key)) seq++;
         return;
       }
       // The site's own emoji list came up after ours: Enter, Tab, arrows and Esc are its now.
-      if (siteListShowing(field.el)) return close();
+      if (siteListShowing(shown.f.el)) return close();
       if (CLOSERS.has(e.key)) return close();
       const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
       if (e.key === 'ArrowDown') popup.move(1);
       else if (e.key === 'ArrowUp') popup.move(-1);
       else if (e.key === 'Escape') dismiss();
       else if ((e.key === 'Enter' && plain) || e.key === 'Tab') {
-        const hit = popup.current();
-        if (!hit || !pick(hit)) return close(); // nothing replaced: the key keeps its usual job
+        // Typed right before Enter: the list on screen is for the shorter word. Hold the key for the newer one.
+        if (watching && watching.token !== shown.token) held = true;
+        else if (!pick(popup.current()!)) return close(); // nothing replaced: the key keeps its usual job
       } else return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -203,7 +226,7 @@ export default defineContentScript({
     }
 
     function onScroll(): void {
-      if (popup.isOpen && field) popup.moveTo(field.anchor(tokenLen));
+      if (popup.isOpen && shown) popup.moveTo(shown.f.anchor(shown.token.length));
     }
 
     const listeners: [string, EventListener][] = [

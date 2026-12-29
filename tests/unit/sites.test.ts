@@ -41,3 +41,14 @@ describe('skip list check (for copies injected after an update)', () => {
     expect(isSkipped('about:srcdoc')).toBe(false);
   });
 });
+
+import { looksLikeEmoji } from '../../lib/rival';
+
+describe("what counts as a site's emoji list", () => {
+  it('sees emoji and :names:, not times', () => {
+    expect(looksLikeEmoji('🩷 :pink_heart:')).toBe(true);
+    expect(looksLikeEmoji(':shipit:')).toBe(true);
+    expect(looksLikeEmoji('Meeting at 12:30:45')).toBe(false);
+    expect(looksLikeEmoji('fire station')).toBe(false);
+  });
+});

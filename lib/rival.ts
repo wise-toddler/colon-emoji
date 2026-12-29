@@ -4,7 +4,13 @@
 // (X opened its list 14–43 ms after the input event).
 export const RIVAL_WAIT_MS = 80;
 const MAX_OPTIONS = 20;
-const EMOJI = /\p{Extended_Pictographic}|:[a-z0-9_+-]+:/u;
+// An emoji, or a ":name:" with a letter in it (so times like 12:30:45 don't count).
+const EMOJI = /\p{Extended_Pictographic}|:[a-z0-9_+-]*[a-z][a-z0-9_+-]*:/u;
+
+/** True for text that shows an emoji or a :name: (what a site's emoji list carries). */
+export function looksLikeEmoji(text: string): boolean {
+  return EMOJI.test(text);
+}
 
 /** True for a field that says it has its own suggestion list (so ours waits a moment before showing). */
 export function hasOwnAutocomplete(el: HTMLElement): boolean {
@@ -22,7 +28,7 @@ function shown(n: Element): boolean {
 function holdsEmoji(list: Element): boolean {
   return [...list.querySelectorAll('[role="option"]')].slice(0, MAX_OPTIONS).some((o) => {
     const alts = [...o.querySelectorAll('img[alt]')].map((i) => i.getAttribute('alt'));
-    return EMOJI.test([o.textContent, o.getAttribute('aria-label'), ...alts].join(' '));
+    return looksLikeEmoji([o.textContent, o.getAttribute('aria-label'), ...alts].join(' '));
   });
 }
 

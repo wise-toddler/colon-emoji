@@ -13,6 +13,8 @@ interface Site {
   frame?: string;
   /** A single-line input: skip the "next Enter makes a new line" step (Enter would submit). */
   input?: boolean;
+  /** The site has its own emoji list (Lexical's playground does): ours must step aside, and Enter is the site's. */
+  own?: boolean;
   /** A code editor: no list expected, and Enter must still reach the editor (checked on `lines`). */
   code?: { lines: string };
 }
@@ -20,7 +22,7 @@ interface Site {
 const SITES: Site[] = [
   { name: 'Wikipedia search (input)', url: 'https://en.wikipedia.org/wiki/Main_Page', editor: 'input[name="search"]:visible', input: true },
   { name: 'ProseMirror', url: 'https://prosemirror.net/examples/basic/', editor: '.ProseMirror' },
-  { name: 'Lexical playground', url: 'https://playground.lexical.dev/', editor: '.ContentEditable__root' },
+  { name: 'Lexical playground', url: 'https://playground.lexical.dev/', editor: '.ContentEditable__root', own: true },
   { name: 'Draft.js', url: 'https://draftjs.org/', editor: '.public-DraftEditor-content' },
   { name: 'Slate', url: 'https://www.slatejs.org/examples/richtext', editor: '[data-slate-editor="true"]' },
   { name: 'Quill', url: 'https://quilljs.com/', editor: '.ql-editor' },
@@ -70,6 +72,17 @@ for (const site of SITES) {
     await page.keyboard.press('End');
     await page.keyboard.type(' :fire', { delay: 40 });
 
+    if (site.own) {
+      await expect.poll(() => frame.locator(site.editor).first().getAttribute('aria-controls')).not.toBeNull();
+      await page.waitForTimeout(500);
+      expect(await rows(page), 'ours steps aside for the site list').toBeNull();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => textOf(frame, site.editor)).not.toContain(':fire');
+      expect(extErrors).toEqual([]);
+      console.log(`${site.name}: its own emoji list showed, ours stepped aside, Enter was the site's`);
+      return;
+    }
+
     if (site.code) {
       await page.waitForTimeout(800);
       expect(await rows(page), 'no list in code editors').toBeNull();
@@ -104,23 +117,3 @@ for (const site of SITES) {
     console.log(`${site.name}: list ok, 🔥 inserted, next Enter new line: ${newline}`);
   });
 }
-
-// The bug he hit on Instagram (Lexical): backspacing the whole token must close the list, and Enter is the editor's again.
-test('Lexical playground: backspacing the token closes the list', async ({ context }) => {
-  test.setTimeout(90_000);
-  const page = await context.newPage();
-  await page.goto('https://playground.lexical.dev/', { waitUntil: 'domcontentloaded' });
-  const editor = page.locator('.ContentEditable__root').first();
-  await editor.waitFor({ timeout: 30_000 });
-  await editor.focus();
-  await page.keyboard.press('End');
-  await page.keyboard.type(' :fire', { delay: 40 });
-  await expect.poll(async () => (await rows(page))?.[0], { timeout: 5_000 }).toBe('🔥 :fire:');
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
-  await expect.poll(() => rows(page), { timeout: 3_000 }).toBeNull();
-  const before = (await editor.innerText()).split('\n').length;
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('x');
-  await expect.poll(async () => (await editor.innerText()).split('\n').length).toBeGreaterThan(before);
-  console.log('Lexical playground: backspace closed the list, Enter made a new line');
-});

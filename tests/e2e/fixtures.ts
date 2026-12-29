@@ -139,6 +139,17 @@ const MAIN = `<!doctype html><meta charset="utf-8">
     sugg.setAttribute('aria-controls', 'slist');
   });
 </script>
+<div id="lexx" contenteditable="true" role="textbox" style="min-height:24px;border:1px solid #999;white-space:pre-wrap"></div>
+<div id="lexlist" role="listbox" hidden style="position:absolute;left:420px;top:40px;background:#fff"></div>
+<script>
+  // A Lexical-playground-like editor: no aria-autocomplete, its own emoji typeahead opens 150 ms after ":fir…".
+  lexx.addEventListener('input', () => setTimeout(() => {
+    const open = /:fir[a-z]*$/.test(lexx.textContent);
+    options(lexlist, open ? ['❤️‍🔥 heart_on_fire'] : []);
+    lexlist.hidden = !open;
+    open ? lexx.setAttribute('aria-controls', 'lexlist') : lexx.removeAttribute('aria-controls');
+  }, 150));
+</script>
 <div class="cm-editor"><div id="code" contenteditable="true" style="min-height:24px;border:1px solid #999"></div></div>
 <script>
   // A chat box that sends on Enter (keydown on the field, like most chat apps).
