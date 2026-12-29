@@ -1,4 +1,6 @@
-import { clickButton, clickRow, expect, header, ORIGIN, rowCentre, rows, session, test } from './fixtures';
+import {
+  clickButton, clickRow, expect, header, injectAgain, listsShowing, ORIGIN, rowCentre, rows, session, test,
+} from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto(`${ORIGIN}/`);
@@ -326,4 +328,22 @@ test('a hushed word ends when the page clears the box by itself (no input event)
   await page.locator('#kd').click();
   await page.keyboard.type(':fire');
   await expect.poll(async () => (await rows(page))?.[0]).toBe('🔥 :fire:');
+});
+
+test('a page that gets the script twice (manifest + re-inject) shows one list and puts in one emoji', async ({ context, page }) => {
+  await injectAgain(context, page);
+  await page.locator('#chat').pressSequentially('hi :fir');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  expect(await listsShowing(page)).toBe(1);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#chat')).toHaveValue('hi 🔥');
+  await expect(page.locator('#sent')).toHaveText('');
+});
+
+test('a copy injected into a skipped site stays out', async ({ context, page }) => {
+  await page.goto('https://web.whatsapp.com/');
+  await injectAgain(context, page);
+  await page.locator('#inp').pressSequentially(':fir');
+  await page.waitForTimeout(300);
+  expect(await rows(page)).toBeNull();
 });

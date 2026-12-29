@@ -4,13 +4,37 @@ import { defineBackground } from 'wxt/utils/define-background';
 import rows from '../data/emoji.json';
 import { CUSTOM_KEY, imageKey, isImageData, parseCustoms, type Custom } from '../lib/custom';
 import { hostOf, isOff, OFF_KEY, parseOff } from '../lib/sites';
+import { reinject } from '../lib/reinject';
+import { makeUpdateCheck } from '../lib/self-update';
 import { loadStored } from '../lib/stored';
 import { buildIndex, search, type Index, type Row } from '../lib/search';
 
 const LIMIT = 8;
 const MAX_QUERY = 64;
 
+/** After an update, the tabs that were open still hold the old (cut-off) script: give them the new one. */
+async function reinjectOpenTabs(): Promise<void> {
+  const tabs = await browser.tabs.query({ url: ['http://*/*', 'https://*/*'] });
+  await reinject(tabs, (tabId) =>
+    browser.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['/content-scripts/content.js'] }),
+  );
+}
+
+// installed/ only: reload when that folder gets another version (for an unpacked extension manifest.json is the live
+// file; it is copied last, so a half-copied folder never counts).
+const checkForUpdate = makeUpdateCheck({
+  onDisk: async () => ((await (await fetch(`${self.location.origin}/manifest.json`, { cache: 'no-store' })).json()) as {
+    version?: unknown;
+  }).version,
+  running: () => browser.runtime.getManifest().version,
+  reload: () => browser.runtime.reload(),
+  now: () => Date.now(),
+});
+
 export default defineBackground(() => {
+  browser.runtime.onInstalled.addListener((d) => void (d.reason === 'update' && reinjectOpenTabs()));
+  if (__SELF_UPDATE__) void checkForUpdate();
+
   let customs: Custom[] = [];
   let off: string[] = [];
   let index: Index | null = null;
@@ -32,6 +56,7 @@ export default defineBackground(() => {
     if (sender.id !== browser.runtime.id) return undefined;
     const m = (msg ?? {}) as { type?: unknown; q?: unknown; images?: unknown; name?: unknown; top?: unknown };
     if (m.type === 'search' && typeof m.q === 'string') {
+      if (__SELF_UPDATE__) void checkForUpdate();
       const q = m.q.slice(0, MAX_QUERY);
       void loaded.then(() => {
         // Off for this site: the top page's (iframes send it: their own URL may be a widget or about:srcdoc), or the

@@ -3,7 +3,7 @@
 import { test as base, chromium, expect, type BrowserContext, type CDPSession, type Frame, type Page } from '@playwright/test';
 import path from 'node:path';
 
-const EXT = path.resolve(import.meta.dirname, '../../.output/chrome-mv3');
+export const STORE_BUILD = path.resolve(import.meta.dirname, '../../.output/chrome-mv3');
 export const ORIGIN = 'http://colon.test';
 
 const MAIN = `<!doctype html><meta charset="utf-8">
@@ -164,23 +164,30 @@ const XFRAME = `<!doctype html><meta charset="utf-8"><iframe id="f" src="http://
 export const OTHER = 'http://other.test';
 const OTHER_PAGE = `<!doctype html><meta charset="utf-8"><textarea id="t"></textarea>`;
 
+// Stands in for a skipped site (its real URL is routed here): the manifest keeps the script out, and so must a copy
+// injected by hand.
+const SKIPPED = `<!doctype html><meta charset="utf-8"><input id="inp" type="text">`;
+
 const PAGES: Record<string, string> = {
   '/': MAIN, '/frame': FRAME, '/shadow': SHADOW, '/hidden': HIDDEN, '/csp': CSP, '/xframe': XFRAME,
 };
 const HEADERS: Record<string, Record<string, string>> = { '/csp': { 'content-security-policy': "img-src 'none'" } };
 
-export const test = base.extend<{ context: BrowserContext; page: Page }>({
-  context: async ({}, use) => {
+export const test = base.extend<{ extDir: string; context: BrowserContext; page: Page }>({
+  // The unpacked extension to load: the store build (the installed-build tests give a fresh copy of theirs).
+  extDir: async ({}, use) => use(STORE_BUILD),
+  context: async ({ extDir }, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       headless: true,
-      args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
+      args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
     });
     await context.route(`${ORIGIN}/**`, (route) => {
       const path = new URL(route.request().url()).pathname;
       return route.fulfill({ contentType: 'text/html', body: PAGES[path] ?? '', headers: HEADERS[path] ?? {} });
     });
     await context.route(`${OTHER}/**`, (route) => route.fulfill({ contentType: 'text/html', body: OTHER_PAGE }));
+    await context.route('https://web.whatsapp.com/**', (route) => route.fulfill({ contentType: 'text/html', body: SKIPPED }));
     if (!context.serviceWorkers().length) await context.waitForEvent('serviceworker');
     await use(context);
     await context.close();
@@ -353,3 +360,32 @@ export async function tabIdOf(context: BrowserContext, page: Page): Promise<numb
     return (await chrome.tabs.query({ active: true }))[0]!.id!;
   });
 }
+
+type Chrome = {
+  scripting: { executeScript(o: object): Promise<unknown> };
+  tabs: { query(q: object): Promise<{ id?: number }[]>; discard(id: number): Promise<unknown> };
+};
+
+/** Injects the content script into `page`'s tab again from the worker, the way the update re-inject does. */
+export async function injectAgain(context: BrowserContext, page: Page): Promise<void> {
+  const tabId = await tabIdOf(context, page);
+  await context.serviceWorkers()[0]!.evaluate(async (id) => {
+    const { chrome } = globalThis as unknown as { chrome: Chrome };
+    await chrome.scripting.executeScript({ target: { tabId: id, allFrames: true }, files: ['/content-scripts/content.js'] });
+  }, tabId);
+}
+
+/** How many suggestion lists are showing in the page (two copies of the script would show two). */
+export async function listsShowing(page: Page): Promise<number> {
+  const { root } = (await (await session(page)).send('DOM.getDocument', { depth: -1, pierce: true })) as { root: DomNode };
+  let n = 0;
+  const walk = (x: DomNode): void => {
+    if (attr(x, 'class') === 'box' && attr(x, 'hidden') === undefined) n++;
+    for (const k of [...(x.children ?? []), ...(x.shadowRoots ?? []), x.contentDocument ?? []].flat()) walk(k);
+  };
+  walk(root);
+  return n;
+}
+
+
+export type { Chrome };

@@ -12,6 +12,20 @@ export const SKIP_SITES = [
   '*://*.figma.com/*',
 ];
 
+/** True for a URL on a skipped site. A copy injected after an update checks itself: executeScript has no excludes. */
+export function isSkipped(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false;
+  }
+  return SKIP_SITES.some((pattern) => {
+    const h = /^\*:\/\/([^/]+)\//.exec(pattern)?.[1] ?? '';
+    return h.startsWith('*.') ? host === h.slice(2) || host.endsWith(h.slice(1)) : host === h;
+  });
+}
+
 const TEXT_INPUT_TYPES = new Set(['text', 'search']);
 
 // Code editors (CodeMirror 5/6, Monaco, Ace): ":word" there is code, and Enter/Tab belong to the editor.

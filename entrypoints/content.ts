@@ -6,8 +6,11 @@ import { fieldFrom, onScreen, type Field } from '../lib/field';
 import { isOwnEvent, removeHost } from '../lib/host';
 import { Popup } from '../lib/popup';
 import type { Hit } from '../lib/search';
-import { inCodeEditor, SKIP_SITES } from '../lib/skip';
+import { inCodeEditor, isSkipped, SKIP_SITES } from '../lib/skip';
 import { findTrigger } from '../lib/trigger';
+
+// A newer copy of this script (injected after an update, or a second injection) asks older ones to step aside.
+const TAKEOVER = 'colon-emoji:takeover';
 
 // Keys that move the caret away from the token: the list closes and the key does its usual job.
 const CLOSERS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
@@ -28,6 +31,8 @@ export default defineContentScript({
   runAt: 'document_start',
   main() {
     const top = topOrigin();
+    if (isSkipped(location.protocol.startsWith('http') ? location.href : top)) return;
+    window.dispatchEvent(new Event(TAKEOVER));
     let field: Field | null = null;
     let tokenLen = 0;
     let seq = 0;
@@ -210,10 +215,16 @@ export default defineContentScript({
       return undefined;
     };
     browser.runtime.onMessage.addListener(onMessage);
+    window.addEventListener(TAKEOVER, dispose);
 
     function dispose(): void {
       for (const [type, fn] of listeners) window.removeEventListener(type, fn, true);
-      browser.runtime.onMessage.removeListener(onMessage);
+      window.removeEventListener(TAKEOVER, dispose);
+      try {
+        browser.runtime.onMessage.removeListener(onMessage);
+      } catch {
+        // An old copy cut off by an update can't reach the runtime any more; its listener died with it.
+      }
       close();
       removeHost();
     }

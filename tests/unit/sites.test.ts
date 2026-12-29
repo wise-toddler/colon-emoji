@@ -23,3 +23,17 @@ describe('per-site switch', () => {
     expect(parseOff('a.com')).toEqual([]);
   });
 });
+
+import { isSkipped } from '../../lib/skip';
+
+describe('skip list check (for copies injected after an update)', () => {
+  it('matches the skipped sites the way the manifest does', () => {
+    expect(isSkipped('https://web.whatsapp.com/')).toBe(true);
+    expect(isSkipped('https://www.figma.com/file/x')).toBe(true);
+    expect(isSkipped('https://figma.com/')).toBe(true);
+    expect(isSkipped('https://github.com/a/b')).toBe(true);
+    expect(isSkipped('https://notgithub.com/')).toBe(false);
+    expect(isSkipped('https://mail.google.com/')).toBe(false);
+    expect(isSkipped('about:srcdoc')).toBe(false);
+  });
+});

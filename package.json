@@ -1,6 +1,6 @@
 {
   "name": "colon-emoji",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "WhatsApp-style :emoji autocomplete in any text box",
   "scripts": {
     "data": "node scripts/build-data.mjs",
@@ -14,7 +14,11 @@
     "e2e": "nice -n 15 playwright test",
     "postinstall": "wxt prepare",
     "mutate": "nice -n 15 python3 scripts/mutate.py",
-    "sites": "nice -n 15 playwright test -c playwright.sites.config.ts"
+    "sites": "nice -n 15 playwright test -c playwright.sites.config.ts",
+    "build:installed": "SELF_UPDATE=1 wxt build",
+    "zip:installed": "SELF_UPDATE=1 wxt zip",
+    "e2e:installed": "SELF_UPDATE=1 wxt build && nice -n 15 playwright test -c playwright.installed.config.ts",
+    "icons": "bash scripts/icons.sh"
   },
   "type": "module",
   "devDependencies": {
