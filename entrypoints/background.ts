@@ -27,6 +27,7 @@ const checkForUpdate = makeUpdateCheck({
     version?: unknown;
   }).version,
   running: () => browser.runtime.getManifest().version,
+  pageOpen: async () => (await browser.runtime.getContexts({ contextTypes: ['TAB', 'POPUP'] })).length > 0,
   reload: () => browser.runtime.reload(),
   now: () => Date.now(),
 });

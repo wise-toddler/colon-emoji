@@ -98,8 +98,9 @@ export default defineContentScript({
 
     /** Fetches one of your images (only now: the list carries thumbnails) and pastes it in place of its token. */
     async function pickImage(f: Field, token: string, name: string): Promise<void> {
-      const url: unknown = await browser.runtime.sendMessage({ type: 'image', name }).catch(() => null);
-      if (!f.textBefore()?.endsWith(token)) return; // the text moved on meanwhile
+      const NO_ANSWER = Symbol('no answer');
+      const url: unknown = await browser.runtime.sendMessage({ type: 'image', name }).catch(() => NO_ANSWER);
+      if (url === NO_ANSWER || !f.textBefore()?.endsWith(token)) return; // just updated, or the text moved on
       if (typeof url !== 'string') return popup.note(`:${name}: is missing its picture: add it again in My emoji`, f.anchor(0));
       if (!f.pasteImage(token.length, url, name)) popup.note("Image emoji can't go in here", f.anchor(0));
     }

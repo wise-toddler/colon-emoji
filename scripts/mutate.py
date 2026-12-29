@@ -45,6 +45,8 @@ MUTANTS = [
     ("no wait for the site's list", "entrypoints/content.ts", "        await new Promise((r) => setTimeout(r, RIVAL_WAIT_MS));\n", "", "no flash"),
     ("any site list counts", "lib/rival.ts", "    return list !== null && shown(list) && holdsEmoji(list);", "    return list !== null && shown(list);", "without emoji"),
     ("site's list ignored on show", "entrypoints/content.ts", "      if (siteListShowing(f.el)) return close();\n      field = f;", "      field = f;", "later in the word|no flash"),
+    ("hostnames with _ or IPv6 dropped", "lib/sites.ts", "const HOST = /^(?:[a-z0-9_.-]+|\\[[0-9a-f:.]+\\])$/;", "const HOST = /^[a-z0-9.-]+$/;", "unit:keeps only hostnames"),
+    ("reload closes open pages", "lib/self-update.ts", "      if (await deps.pageOpen()) return void (last = -Infinity); // look again at the next chance, not in 10 s\n", "", "unit:waits while My emoji"),
     ("⚙ does nothing", "lib/popup.ts", "() => this.actions.settings()", "() => undefined", "opens My emoji"),
     ("Escape before answer ignored", "entrypoints/content.ts", "        else if (e.key === 'Escape' && watching) dismiss(); // a list on its way must not open after Esc\n", "", "Escape before"),
 ]

@@ -20,6 +20,10 @@ describe('per-site switch', () => {
 
   it('keeps only hostnames from storage', () => {
     expect(parseOff(['a.com', 7, 'x y', 'B.com', null])).toEqual(['a.com']);
+    // Whatever the switch saved from URL.hostname must survive the next read.
+    for (const url of ['http://my_site.example.com/', 'http://[::1]:8080/', 'http://127.0.0.1/']) {
+      expect(parseOff([hostOf(url)])).toEqual([hostOf(url)]);
+    }
     expect(parseOff('a.com')).toEqual([]);
   });
 });

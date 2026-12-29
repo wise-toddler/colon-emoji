@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { reinject } from '../../lib/reinject';
 import { CHECK_EVERY_MS, makeUpdateCheck } from '../../lib/self-update';
 
-function setup(onDisk: () => Promise<unknown>) {
+function setup(onDisk: () => Promise<unknown>, pageOpen = async () => false) {
   let t = 1000;
   const reload = vi.fn();
-  const check = makeUpdateCheck({ onDisk, running: () => '0.3.1', reload, now: () => t });
+  const check = makeUpdateCheck({ onDisk, running: () => '0.3.1', pageOpen, reload, now: () => t });
   return { check, reload, later: (ms: number) => (t += ms) };
 }
 
@@ -42,6 +42,18 @@ describe('installed/ self-update check', () => {
     disk = async () => '0.3.2';
     later(CHECK_EVERY_MS);
     await check();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe('installed/ self-update and open extension pages', () => {
+  it('waits while My emoji (or the popup) is open, then reloads at the next chance', async () => {
+    let open = true;
+    const { check, reload } = setup(async () => '0.3.2', async () => open);
+    await check();
+    expect(reload).not.toHaveBeenCalled();
+    open = false;
+    await check(); // no 10 s wait after a deferral
     expect(reload).toHaveBeenCalledOnce();
   });
 });
