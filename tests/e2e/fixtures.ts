@@ -98,6 +98,47 @@ const MAIN = `<!doctype html><meta charset="utf-8">
     if (f) looseimg.append(Object.assign(document.createElement('img'), { alt: f.name }));
   });
 </script>
+<textarea id="xta" aria-autocomplete="list" style="width:300px"></textarea>
+<div id="xlist" role="listbox" aria-label="Emoji" hidden style="position:absolute;left:420px;top:0;background:#fff"></div>
+<input id="sugg" type="text" aria-autocomplete="list"><div id="slist" role="listbox" hidden></div>
+<script>
+  // An X-like composer: its own emoji list for ":pin…", ":fir…" and ":shi…", opened 30 ms after the input.
+  const X_EMOJI = { pin: ['🩷 :pink_heart:', '📌 :pushpin:'], fir: ['🔥 :fire:', '🚒 :fire_engine:'], shi: ['🚢 :ship:'] };
+  const options = (list, texts) => list.replaceChildren(...texts.map((t) => {
+    const o = document.createElement('div');
+    o.setAttribute('role', 'option');
+    o.textContent = t;
+    return o;
+  }));
+  window.xopen = (texts) => {
+    options(xlist, texts);
+    xlist.hidden = false;
+    xta.setAttribute('aria-controls', 'xlist');
+  };
+  const xclose = () => {
+    xlist.hidden = true;
+    xlist.replaceChildren();
+    xta.removeAttribute('aria-controls');
+  };
+  xta.addEventListener('input', () => setTimeout(() => {
+    const m = /:([a-z_]{2,})$/.exec(xta.value.slice(0, xta.selectionStart));
+    const hit = m && Object.entries(X_EMOJI).find(([k]) => m[1].startsWith(k));
+    hit ? window.xopen(hit[1]) : xclose();
+  }, 30));
+  // Its own keys while its list is open: Enter puts in its first emoji.
+  xta.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || xlist.hidden) return;
+    e.preventDefault();
+    xta.value = xta.value.replace(/:[a-z_]+$/, xlist.firstChild.textContent.split(' ')[0]);
+    xclose();
+  });
+  // A field whose own list holds plain suggestions, no emoji: ours works as usual there.
+  sugg.addEventListener('input', () => {
+    options(slist, ['fire station', 'firefox']);
+    slist.hidden = false;
+    sugg.setAttribute('aria-controls', 'slist');
+  });
+</script>
 <div class="cm-editor"><div id="code" contenteditable="true" style="min-height:24px;border:1px solid #999"></div></div>
 <script>
   // A chat box that sends on Enter (keydown on the field, like most chat apps).

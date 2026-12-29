@@ -5,6 +5,7 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import { fieldFrom, onScreen, type Field } from '../lib/field';
 import { isOwnEvent, removeHost } from '../lib/host';
 import { Popup } from '../lib/popup';
+import { hasOwnAutocomplete, RIVAL_WAIT_MS, siteListShowing } from '../lib/rival';
 import type { Hit } from '../lib/search';
 import { inCodeEditor, isSkipped, SKIP_SITES } from '../lib/skip';
 import { findTrigger } from '../lib/trigger';
@@ -129,6 +130,15 @@ export default defineContentScript({
       const hits = await ask(t.query, f.acceptsImages);
       if (my !== seq) return; // a newer keystroke (or a close) came in while the worker answered
       if (!hits.length) return close();
+      // A field with its own autocomplete may be about to show the site's emoji list (X does, 14–43 ms after the
+      // input): give it a moment, so ours never flashes up under it.
+      if (hasOwnAutocomplete(f.el)) {
+        await new Promise((r) => setTimeout(r, RIVAL_WAIT_MS));
+        if (my !== seq) return;
+      }
+      // The site's own emoji list is showing: ours stays out. Not a dismiss: the next keystroke looks again, so where
+      // the site finds nothing (your own emoji, say), ours shows.
+      if (siteListShowing(f.el)) return close();
       field = f;
       tokenLen = t.length;
       popup.show(hits, t.query, f.anchor(t.length));
@@ -150,6 +160,8 @@ export default defineContentScript({
         else if (CLOSERS.has(e.key)) seq++;
         return;
       }
+      // The site's own emoji list came up after ours: Enter, Tab, arrows and Esc are its now.
+      if (siteListShowing(field.el)) return close();
       if (CLOSERS.has(e.key)) return close();
       const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
       if (e.key === 'ArrowDown') popup.move(1);

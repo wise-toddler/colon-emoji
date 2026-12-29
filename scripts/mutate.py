@@ -41,6 +41,10 @@ MUTANTS = [
     ("one refusing tab stops re-inject", "lib/reinject.ts", "      await inject(t.id).catch(() => undefined);", "      await inject(t.id);", "unit:injects into every tab"),
     ("no takeover of an older copy", "entrypoints/content.ts", "    window.dispatchEvent(new Event(TAKEOVER));\n", "", "gets the script twice"),
     ("injected copy ignores the skip list", "entrypoints/content.ts", "    if (isSkipped(location.protocol.startsWith('http') ? location.href : top)) return;\n", "", "skipped site stays out"),
+    ("keys taken over the site's list", "entrypoints/content.ts", "      if (siteListShowing(field.el)) return close();\n      if (CLOSERS", "      if (CLOSERS", "without a keystroke"),
+    ("no wait for the site's list", "entrypoints/content.ts", "        await new Promise((r) => setTimeout(r, RIVAL_WAIT_MS));\n", "", "no flash"),
+    ("any site list counts", "lib/rival.ts", "    return list !== null && shown(list) && holdsEmoji(list);", "    return list !== null && shown(list);", "without emoji"),
+    ("site's list ignored on show", "entrypoints/content.ts", "      if (siteListShowing(f.el)) return close();\n      field = f;", "      field = f;", "later in the word|no flash"),
     ("⚙ does nothing", "lib/popup.ts", "() => this.actions.settings()", "() => undefined", "opens My emoji"),
     ("Escape before answer ignored", "entrypoints/content.ts", "        else if (e.key === 'Escape' && watching) dismiss(); // a list on its way must not open after Esc\n", "", "Escape before"),
 ]
