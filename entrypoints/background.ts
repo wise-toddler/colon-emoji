@@ -7,8 +7,8 @@ import { reinject } from '../lib/reinject';
 import { buildIndex, search, type Index, type Row } from '../lib/search';
 import { makeUpdateCheck } from '../lib/self-update';
 import { hostOf, isOff } from '../lib/sites';
-import { loadStored, parseStored, STORED_KEYS, type Stored } from '../lib/stored';
-import { isKey, MAX_PINS, PINS_KEY, recordPick, USAGE_KEY } from '../lib/usage';
+import { parseStored, readStored, serialWriter, STORED_KEYS, type Stored } from '../lib/stored';
+import { isKey, MAX_PINS, parsePins, parseUsage, PINS_KEY, recordPick, USAGE_KEY } from '../lib/usage';
 
 const LIMIT = 8;
 const MAX_QUERY = 64;
@@ -37,29 +37,41 @@ export default defineBackground(() => {
   browser.runtime.onInstalled.addListener((d) => void (d.reason === 'update' && reinjectOpenTabs()));
   if (__SELF_UPDATE__) void checkForUpdate();
 
-  let st: Stored = parseStored({});
+  // The raw stored values and what they mean; kept current from change events, at once (no async re-read, so a
+  // search can never rebuild the index from an old copy).
+  let raw: Record<string, unknown> = {};
+  let st: Stored = parseStored(raw);
   let index: Index | null = null;
-  const loaded = loadStored((keys) => browser.storage.local.get(keys)).then((v) => void (st = v));
+  const take = (changed: Record<string, unknown>) => {
+    raw = { ...raw, ...changed };
+    st = parseStored(raw);
+    if ('custom' in changed) index = null;
+  };
+  const loaded = readStored((keys) => browser.storage.local.get(keys)).then(take);
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !STORED_KEYS.some((k) => changes[k])) return;
-    if (changes.custom) index = null;
-    void browser.storage.local.get(STORED_KEYS).then((v) => void (st = parseStored(v)));
+    if (area !== 'local') return;
+    const changed = Object.fromEntries(STORED_KEYS.filter((k) => changes[k]).map((k) => [k, changes[k]!.newValue]));
+    if (Object.keys(changed).length) take(changed);
   });
+
+  // Pins and counts are changed from a fresh read of their own key, one write at a time; a failed read writes nothing.
+  const write = serialWriter((k) => browser.storage.local.get(k), (v) => browser.storage.local.set(v));
 
   /** Counts one pick of `key` (only while learning from picks is on). */
   async function used(key: string): Promise<void> {
     await loaded;
     if (!st.learn) return;
-    st = { ...st, usage: recordPick(st.usage, key) };
-    await browser.storage.local.set({ [USAGE_KEY]: st.usage });
+    const usage = await write(USAGE_KEY, (old) => recordPick(parseUsage(old), key));
+    if (usage !== undefined) take({ [USAGE_KEY]: usage });
   }
 
-  /** Pins or unpins `key`. */
+  /** Pins or unpins `key` (the answer goes back once the list may be shown again, re-ranked). */
   async function pin(key: string, on: boolean): Promise<void> {
-    await loaded;
-    const pins = on ? [key, ...st.pins.filter((p) => p !== key)].slice(0, MAX_PINS) : st.pins.filter((p) => p !== key);
-    st = { ...st, pins };
-    await browser.storage.local.set({ [PINS_KEY]: pins });
+    const pins = await write(PINS_KEY, (old) => {
+      const rest = parsePins(old).filter((p) => p !== key);
+      return on ? [key, ...rest].slice(0, MAX_PINS) : rest;
+    });
+    if (pins !== undefined) take({ [PINS_KEY]: pins });
   }
 
   browser.runtime.onMessage.addListener((msg: unknown, sender, sendResponse) => {

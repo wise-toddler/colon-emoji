@@ -38,10 +38,20 @@ describe('ranking with your picks and pins', () => {
     expect(top('fire', { usage: { '🚒': 50 } })[0]).toBe('🔥');
   });
 
+  it('and a name starting with the word beats a much-used one that only has it mid-name', () => {
+    // 🙂 is "slightly_smiling_face": ":smi" matches it mid-name, below the names that start with "smi".
+    expect(top('smi', { usage: { '🙂': 50 } })[0]).toBe(top('smi', {})[0]);
+    expect(top('smi', {})[0]).not.toBe('🙂');
+  });
+
   it('pinned ones come first whenever they match, and only then', () => {
-    expect(top('fire', { pins: ['🧯'] })[0]).toBe('🧯');
+    expect(top('fir', { pins: ['🧯'] })[0]).toBe('🧯');
     expect(top('joy', { pins: ['🧯'] })).not.toContain('🧯');
-    expect(search(index, 'fire', 1, true, { usage: {}, pins: new Set(['🧯']) })[0]?.pinned).toBe(true);
+    expect(search(index, 'fir', 1, true, { usage: {}, pins: new Set(['🧯']) })[0]?.pinned).toBe(true);
+  });
+
+  it('a fully typed name still beats a pin (":fire" + Enter is 🔥, even with 🚒 pinned)', () => {
+    expect(top('fire', { pins: ['🚒'] }).slice(0, 2)).toEqual(['🔥', '🚒']);
   });
 
   it('sends the page only what each row shows: no counts', () => {

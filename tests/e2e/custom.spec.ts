@@ -182,3 +182,13 @@ test('a picture that lost its image says so (the token stays)', async ({ context
   await expect.poll(() => note(page)).toBe(':partyparrot: is missing its picture: add it again in My emoji');
   await expect(page.locator('#attach')).toHaveText('look :partyp');
 });
+
+test('an emoji added a moment ago is in the list at once (no stale index)', async ({ context, page }) => {
+  const p = await myEmoji(context);
+  for (let i = 0; i < 5; i++) {
+    expect(await add(p, { name: `fresh_${i}x`, text: `fresh ${i}` })).toBe(`Added :fresh_${i}x:`);
+    await page.locator('#inp').fill('');
+    await page.locator('#inp').pressSequentially(`:fresh_${i}`);
+    await expect.poll(async () => (await rows(page))?.[0], { timeout: 2000 }).toBe(`fresh ${i} :fresh_${i}x:`);
+  }
+});

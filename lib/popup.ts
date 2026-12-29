@@ -170,7 +170,7 @@ export class Popup {
     const b = el('button', hit.pinned ? 'btn star on' : 'btn star');
     const label = hit.pinned ? `Unpin :${hit.code}:` : `Pin :${hit.code}:`;
     b.setAttribute('aria-label', label);
-    b.title = hit.pinned ? 'Unpin' : 'Pin: show it first';
+    b.title = hit.pinned ? 'Unpin' : 'Pin: show it at the top (a fully typed name still comes first)';
     b.tabIndex = -1;
     b.addEventListener('click', (e) => {
       e.stopPropagation(); // not a pick

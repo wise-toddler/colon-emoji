@@ -88,19 +88,22 @@ function score(x: Entry, q: string, qs: string): number {
 
 const NO_PREFS: Prefs = { usage: {}, pins: new Set() };
 
-/** Top `limit` matches for a query typed after ":" (case-insensitive); image emoji only where `images` fit. Pinned
- * ones that match come first; then by how well they match; your pick counts only reorder equally good matches. */
+/** Top `limit` matches for a query typed after ":" (case-insensitive); image emoji only where `images` fit. A fully
+ * typed name comes first, then pinned ones that match, then by how well they match; your pick counts only reorder
+ * equally good matches. */
 export function search(index: Index, query: string, limit: number, images = true, prefs = NO_PREFS): Hit[] {
   const q = query.toLowerCase();
   const qs = q.replace(/_/g, ' ');
-  const scored: { pin: number; s: number; n: number; i: number; x: Entry }[] = [];
+  const scored: { rank: number; pinned: boolean; s: number; n: number; i: number; x: Entry }[] = [];
   index.forEach((x, i) => {
     if (x.kind === 'image' && !images) return;
     const s = score(x, q, qs);
-    if (s !== NO_MATCH) scored.push({ pin: prefs.pins.has(x.key) ? 0 : 1, s, n: prefs.usage[x.key] ?? 0, i, x });
+    if (s === NO_MATCH) return;
+    const pinned = prefs.pins.has(x.key);
+    scored.push({ rank: s === EXACT ? 0 : pinned ? 1 : 2, pinned, s, n: prefs.usage[x.key] ?? 0, i, x });
   });
-  scored.sort((a, b) => a.pin - b.pin || a.s - b.s || b.n - a.n || a.i - b.i);
-  return scored.slice(0, limit).map(({ pin, x: { e, code, key, kind, thumb } }) => ({
-    e, code, key, kind, thumb, ...(pin === 0 && { pinned: true }),
+  scored.sort((a, b) => a.rank - b.rank || a.s - b.s || b.n - a.n || a.i - b.i);
+  return scored.slice(0, limit).map(({ pinned, x: { e, code, key, kind, thumb } }) => ({
+    e, code, key, kind, thumb, ...(pinned && { pinned: true }),
   }));
 }

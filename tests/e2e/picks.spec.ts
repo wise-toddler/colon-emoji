@@ -104,3 +104,14 @@ test('a pick that did not go in is not counted; only emoji and counts are stored
   expect(Object.keys(s).sort()).toEqual(['usage']);
   expect(s.usage).toEqual({ '🔥': 1 });
 });
+
+test('a fully typed name still beats a pin: ":fire" + Enter is 🔥 with 🚒 pinned', async ({ page }) => {
+  await page.locator('#inp').pressSequentially(':fir');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await clickNodeByLabel(page, 'Pin :fire_engine:');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe('🚒 :fire_engine:');
+  await page.keyboard.type('e');
+  await expect.poll(async () => (await rows(page))?.slice(0, 2)).toEqual(['🔥 :fire:', '🚒 :fire_engine:']);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#inp')).toHaveValue('🔥');
+});
