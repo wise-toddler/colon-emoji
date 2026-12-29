@@ -74,6 +74,30 @@ const MAIN = `<!doctype html><meta charset="utf-8">
     swapbox.replaceChildren(fresh);
   });
 </script>
+<div id="attach" contenteditable="true" style="min-height:24px;border:1px solid #999;white-space:pre-wrap"></div>
+<div id="inline" contenteditable="true" style="min-height:24px;border:1px solid #999;white-space:pre-wrap"></div>
+<div id="looseimg" contenteditable="true" style="min-height:24px;border:1px solid #999;white-space:pre-wrap"></div>
+<script>
+  // A chat that uploads a pasted picture as an attachment: cancels the paste, keeps the text as it is.
+  attach.addEventListener('paste', (e) => {
+    const f = e.clipboardData.files[0];
+    if (!f) return;
+    e.preventDefault();
+    attach.dataset.got = f.name + ' ' + f.type + ' ' + (f.size > 0);
+  });
+  // An editor that puts a pasted picture inline, over the selection.
+  inline.addEventListener('paste', (e) => {
+    const f = e.clipboardData.files[0];
+    if (!f) return;
+    e.preventDefault();
+    document.execCommand('insertHTML', false, '<img alt="' + f.name + '">');
+  });
+  // One that appends the picture at the end and forgets to cancel the paste.
+  looseimg.addEventListener('paste', (e) => {
+    const f = e.clipboardData.files[0];
+    if (f) looseimg.append(Object.assign(document.createElement('img'), { alt: f.name }));
+  });
+</script>
 <div class="cm-editor"><div id="code" contenteditable="true" style="min-height:24px;border:1px solid #999"></div></div>
 <script>
   // A chat box that sends on Enter (keydown on the field, like most chat apps).
@@ -132,7 +156,11 @@ const HIDDEN = `<!doctype html><meta charset="utf-8">
   }
 </script>`;
 
-const PAGES: Record<string, string> = { '/': MAIN, '/frame': FRAME, '/shadow': SHADOW, '/hidden': HIDDEN };
+// A page whose CSP blocks every image load: the list's thumbnails must still show (they're drawn, not loaded).
+const CSP = `<!doctype html><meta charset="utf-8"><div id="ce" contenteditable="true" style="min-height:24px"></div>`;
+
+const PAGES: Record<string, string> = { '/': MAIN, '/frame': FRAME, '/shadow': SHADOW, '/hidden': HIDDEN, '/csp': CSP };
+const HEADERS: Record<string, Record<string, string>> = { '/csp': { 'content-security-policy': "img-src 'none'" } };
 
 export const test = base.extend<{ context: BrowserContext; page: Page }>({
   context: async ({}, use) => {
@@ -141,9 +169,10 @@ export const test = base.extend<{ context: BrowserContext; page: Page }>({
       headless: true,
       args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
     });
-    await context.route(`${ORIGIN}/**`, (route) =>
-      route.fulfill({ contentType: 'text/html', body: PAGES[new URL(route.request().url()).pathname] ?? '' }),
-    );
+    await context.route(`${ORIGIN}/**`, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      return route.fulfill({ contentType: 'text/html', body: PAGES[path] ?? '', headers: HEADERS[path] ?? {} });
+    });
     if (!context.serviceWorkers().length) await context.waitForEvent('serviceworker');
     await use(context);
     await context.close();
@@ -260,4 +289,48 @@ export async function clickButton(page: Page, label: string): Promise<void> {
   const b = box && find(box, (n) => attr(n, 'aria-label') === label);
   if (!b) throw new Error(`no popup button ${label}`);
   await clickNode(page, cdp, b);
+}
+
+/** The short message the popup shows instead of a list ("Image emoji can't go in here"), or null. */
+export async function note(page: Page): Promise<string | null> {
+  const box = await openBox(await session(page));
+  const n = box && find(box, (x) => attr(x, 'class') === 'note');
+  return n ? text(n) : null;
+}
+
+/** True when row `i`'s thumbnail canvas has painted pixels. */
+export async function thumbPainted(page: Page, i: number): Promise<boolean> {
+  const cdp = await session(page);
+  const row = (await openList(cdp))?.children?.[i];
+  const canvas = row && find(row, (n) => n.nodeName === 'CANVAS');
+  if (!canvas) return false;
+  const { object } = (await cdp.send('DOM.resolveNode', { nodeId: canvas.nodeId })) as { object: { objectId: string } };
+  const { result } = (await cdp.send('Runtime.callFunctionOn', {
+    objectId: object.objectId,
+    returnByValue: true,
+    functionDeclaration: `function () {
+      const d = this.getContext('2d').getImageData(0, 0, this.width, this.height).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i]) return true;
+      return false;
+    }`,
+  })) as { result: { value: boolean } };
+  return result.value;
+}
+
+/** The extension's id (from its service worker's URL). */
+export function extensionId(context: BrowserContext): string {
+  return new URL(context.serviceWorkers()[0]!.url()).host;
+}
+
+/** A 64px PNG (a filled square), made by the browser itself. */
+export async function makePng(page: Page, color = '#e33'): Promise<Buffer> {
+  const url = await page.evaluate((c) => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const x = cv.getContext('2d')!;
+    x.fillStyle = c;
+    x.fillRect(0, 0, 64, 64);
+    return cv.toDataURL('image/png');
+  }, color);
+  return Buffer.from(url.split(',')[1]!, 'base64');
 }

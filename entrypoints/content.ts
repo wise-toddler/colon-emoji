@@ -1,4 +1,5 @@
-// Watches typing for ":query", asks the background worker for matches and swaps the token for the picked emoji.
+// Watches typing for ":query", asks the background worker for matches and swaps the token for the picked emoji
+// (or one of yours: a text shortcut, or an image pasted into the editor).
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { fieldFrom, onScreen, type Field } from '../lib/field';
@@ -29,7 +30,11 @@ export default defineContentScript({
     let recheckQueued = false;
     // A token the list was closed on (× or Esc): no list while that word is still being typed.
     let hushed: { el: HTMLElement; token: string } | null = null;
-    const popup = new Popup({ pick: (hit) => void pick(hit), dismiss });
+    const popup = new Popup({
+      pick: (hit) => void pick(hit),
+      dismiss,
+      settings: () => void browser.runtime.sendMessage({ type: 'options' }).catch(() => undefined),
+    });
 
     function close(): void {
       seq++;
@@ -68,14 +73,27 @@ export default defineContentScript({
     function pick(hit: Hit): boolean {
       const f = field;
       const len = tokenLen;
+      const token = watching?.token ?? '';
       close();
-      return f?.replace(len, hit.e) ?? false;
+      if (!f || !token || !f.textBefore()?.endsWith(token)) return false;
+      if (hit.kind === 'image') {
+        void pickImage(f, token, hit.code);
+        return true;
+      }
+      return f.replace(len, hit.e);
+    }
+
+    /** Fetches one of your images (only now: the list carries thumbnails) and pastes it in place of its token. */
+    async function pickImage(f: Field, token: string, name: string): Promise<void> {
+      const url: unknown = await browser.runtime.sendMessage({ type: 'image', name }).catch(() => null);
+      if (typeof url !== 'string' || !f.textBefore()?.endsWith(token)) return; // the text moved on meanwhile
+      if (!f.pasteImage(token.length, url, name)) popup.note("Image emoji can't go in here", f.anchor(0));
     }
 
     /** Asks the worker for matches; [] when it can't answer (and stops for good if the extension went away). */
-    async function ask(q: string): Promise<Hit[]> {
+    async function ask(q: string, images: boolean): Promise<Hit[]> {
       try {
-        const hits: unknown = await browser.runtime.sendMessage({ type: 'search', q });
+        const hits: unknown = await browser.runtime.sendMessage({ type: 'search', q, images });
         return Array.isArray(hits) ? hits : [];
       } catch {
         if (!browser.runtime?.id) dispose();
@@ -95,7 +113,7 @@ export default defineContentScript({
       if (isHushed(f, token)) return close();
       const my = ++seq;
       watching = { f, token };
-      const hits = await ask(t.query);
+      const hits = await ask(t.query, f.acceptsImages);
       if (my !== seq) return; // a newer keystroke (or a close) came in while the worker answered
       if (!hits.length) return close();
       field = f;

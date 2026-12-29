@@ -1,5 +1,6 @@
 // One interface over the two kinds of text box: input/textarea (value + selection) and contenteditable (DOM ranges).
 import { fieldAnchor, rangeAnchor, type Anchor } from './caret';
+import { dataUrlFile } from './image';
 import { isEligible } from './skip';
 
 // How far back from the caret a ":query" token is looked for.
@@ -7,12 +8,16 @@ const LOOKBACK = 64;
 
 export interface Field {
   el: HTMLElement;
+  /** Rich editors can take a pasted image; plain inputs and textareas can't. */
+  acceptsImages: boolean;
   /** Text right before a collapsed caret, or null when text is selected or the caret is elsewhere. */
   textBefore(): string | null;
   /** Screen box of the `len` characters before the caret. */
   anchor(len: number): Anchor;
   /** Replaces the `len` characters before the caret with `text`, as if typed; false if the token is gone. */
   replace(len: number, text: string): boolean;
+  /** Pastes an image over the `len` characters before the caret; false if the editor didn't take it. */
+  pasteImage(len: number, url: string, name: string): boolean;
 }
 
 /** Types `text` over the current selection the way the browser does; false if the page refused. */
@@ -26,6 +31,8 @@ function inputField(el: HTMLInputElement | HTMLTextAreaElement): Field {
   const caret = () => (el.selectionStart !== null && el.selectionStart === el.selectionEnd ? el.selectionStart : null);
   return {
     el,
+    acceptsImages: false,
+    pasteImage: () => false,
     textBefore: () => {
       const c = caret();
       return c === null ? null : el.value.slice(Math.max(0, c - LOOKBACK), c);
@@ -72,6 +79,13 @@ function offerToEditor(el: HTMLElement, range: Range, text: string): boolean {
   return cancelled || range.toString() !== token;
 }
 
+/** A paste event carrying one image file, the way a real paste of a copied image looks to an editor. */
+function imagePaste(url: string, name: string): ClipboardEvent {
+  const data = new DataTransfer();
+  data.items.add(dataUrlFile(url, name));
+  return new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true, composed: true });
+}
+
 function editableField(el: HTMLElement): Field {
   const tokenRange = (len: number) => {
     const c = caretText(el);
@@ -81,8 +95,38 @@ function editableField(el: HTMLElement): Field {
     range.setEnd(c.node, c.offset);
     return { range, sel: c.sel };
   };
+  /** Puts `text` over `range` as if typed (empty text deletes it). */
+  const put = (range: Range, sel: Selection, text: string): void => {
+    sel.removeAllRanges();
+    sel.addRange(range);
+    if (offerToEditor(el, range, text) || insertText(text)) return;
+    range.deleteContents();
+    if (text) {
+      const node = document.createTextNode(text);
+      range.insertNode(node);
+      sel.collapse(node, text.length);
+    }
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+  };
   return {
     el,
+    acceptsImages: true,
+    pasteImage: (len, url, name) => {
+      const t = tokenRange(len);
+      if (!t) return false;
+      const token = t.range.toString();
+      t.sel.removeAllRanges();
+      t.sel.addRange(t.range);
+      const before = el.innerHTML;
+      const cancelled = !el.dispatchEvent(imagePaste(url, name));
+      if (!cancelled && el.innerHTML === before) {
+        t.sel.collapseToEnd(); // nobody took it: the token stays, caret after it
+        return false;
+      }
+      // Taken. An app that attached the picture (instead of inlining it over the token) left the token: remove it.
+      if (t.range.toString() === token) put(t.range, t.sel, '');
+      return true;
+    },
     textBefore: () => {
       const c = caretText(el);
       return c ? c.node.data.slice(Math.max(0, c.offset - LOOKBACK), c.offset) : null;
@@ -94,14 +138,7 @@ function editableField(el: HTMLElement): Field {
     replace: (len, text) => {
       const t = tokenRange(len);
       if (!t) return false;
-      t.sel.removeAllRanges();
-      t.sel.addRange(t.range);
-      if (offerToEditor(el, t.range, text) || insertText(text)) return true;
-      t.range.deleteContents();
-      const node = document.createTextNode(text);
-      t.range.insertNode(node);
-      t.sel.collapse(node, text.length);
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+      put(t.range, t.sel, text);
       return true;
     },
   };

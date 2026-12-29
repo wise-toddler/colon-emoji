@@ -15,7 +15,7 @@ MUTANTS = [
     ("content script error is seen", "entrypoints/content.ts", "  main() {", "  main() {\n    setTimeout(() => { throw new Error('cs-boom'); });", "input: "),
     ("hover selects without a real move", "lib/popup.ts", "(e) => (e.movementX || e.movementY) && this.select(i)", "() => this.select(i)", "still mouse pointer"),
     ("code editors not skipped", "lib/skip.ts", "return el.closest(CODE_EDITORS) !== null;", "return false;", "code editors"),
-    ("no beforeinput offer", "lib/field.ts", "if (offerToEditor(el, t.range, text) || insertText(text)) return true;", "if (insertText(text)) return true;", "model-driven"),
+    ("no beforeinput offer", "lib/field.ts", "if (offerToEditor(el, range, text) || insertText(text)) return;", "if (insertText(text)) return;", "model-driven"),
     ("uncancelled beforeinput insert ignored", "lib/field.ts", "return cancelled || range.toString() !== token;", "return cancelled;", "not two"),
     ("cancelled beforeinput not watched", "entrypoints/content.ts", "      ['beforeinput', onBeforeInput],\n", "", "model-driven"),
     ("Enter swallowed when token gone", "entrypoints/content.ts", "if (!hit || !pick(hit)) return close();", "if (hit) pick(hit);", "not swallowed"),
@@ -23,6 +23,14 @@ MUTANTS = [
     ("no hush after close", "entrypoints/content.ts", "      if (isHushed(f, token)) return close();\n", "", "rest of that word"),
     ("× does nothing", "lib/popup.ts", "() => this.actions.dismiss()", "() => undefined", "× closes the list"),
     ("no close on focusout", "entrypoints/content.ts", "      ['focusout', onAway],\n", "", "swaps the box by itself"),
+    ("pictures offered in plain inputs", "lib/field.ts", "    acceptsImages: false,", "    acceptsImages: true,", "not offered in plain inputs"),
+    ("attached picture leaves the token", "lib/field.ts", "      if (t.range.toString() === token) put(t.range, t.sel, '');\n", "", "attaches the picture|without cancelling"),
+    ("untaken paste not noticed", "lib/field.ts", "if (!cancelled && el.innerHTML === before) {", "if (false) {", "nothing takes"),
+    ("thumbnails not drawn", "lib/popup.ts", "      void drawInto(c, hit.thumb).catch(() => undefined);\n", "", "CSP"),
+    ("SVG accepted", "entrypoints/options/main.ts", "  if (!TYPES.includes(blob.type)) throw new Error('Use a PNG, GIF, WebP or JPG picture');\n", "", "refuses"),
+    ("GIF size not capped", "entrypoints/options/main.ts", "blob.type === 'image/gif' && blob.size > MAX_IMAGE_BYTES", "false", "refuses"),
+    ("hidden rows shown", "entrypoints/options/style.css", "[hidden] { display: none !important; }", "", "never both"),
+    ("⚙ does nothing", "lib/popup.ts", "() => this.actions.settings()", "() => undefined", "opens My emoji"),
     ("Escape before answer ignored", "entrypoints/content.ts", "        else if (e.key === 'Escape' && watching) dismiss(); // a list on its way must not open after Esc\n", "", "Escape before"),
 ]
 ONLY = sys.argv[1:]  # optional name filters: python3 scripts/mutate.py hover Escape

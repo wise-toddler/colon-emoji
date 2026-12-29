@@ -11,11 +11,17 @@ pick from the list, and the emoji replaces what you typed.
 - **Not supported:** Google Docs and Figma (canvas editors; skipped on purpose).
 
 ## Privacy
-- **No permissions:** the manifest has no `permissions` key; only a content script on http/https pages, which is needed to see typing.
-- **No network:** nothing is fetched or sent anywhere, and there is no remote code. Search runs in the extension's own background worker.
-- **No storage:** nothing is saved; the script reads only the ~64 characters before the caret, and only in the focused text box.
-- **Never in:** password or one-time-code fields, code editors (CodeMirror, Monaco, Ace), or hidden key-catcher boxes.
-- **Skipped sites:** WhatsApp Web, Slack, Discord, GitHub (their own `:` lists), Google Docs and Figma (canvas editors): `SKIP_SITES` in `lib/skip.ts`.
+- **Permissions:** only `storage` (for your own emoji), plus a content script on http/https pages, which is needed to see typing.
+- **Network:** none. Nothing is fetched or sent anywhere, and there is no remote code. Search runs in the extension's own background worker.
+- **Stored, on this device only:** your own emoji (names, keywords, text shortcuts, pictures and their thumbnails). Typed text is never stored: the script reads only the ~64 characters before the caret, in the focused box.
+- **When you pick one of your pictures,** it is pasted into the box you're typing in, like any paste, and the site may then upload it.
+- **Never in:** password or one-time-code fields, code editors (CodeMirror, Monaco, Ace), or hidden key-catcher boxes. **Skipped sites:** WhatsApp Web, Slack, Discord, GitHub (their own `:` lists), Google Docs and Figma (canvas editors): `SKIP_SITES` in `lib/skip.ts`.
+
+## Your own emoji
+Click ⚙ in the list (or the extension's Options) to open **My emoji**: add a picture (PNG, GIF, WebP or JPG; GIFs stay
+animated up to 256 KB) or a text shortcut (`:shrug` → ¯\\_(ツ)_/¯), with optional keywords. Pictures go into editors that take
+pasted images; in plain text boxes only text shortcuts are offered. **Export** saves them to a file and **Import** adds
+them back: do that before reinstalling, since removing the extension removes them.
 
 ## Size (v0.1.0)
 | Part | Size |

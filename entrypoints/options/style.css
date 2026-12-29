@@ -1,0 +1,56 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f9;
+  --card: #fff;
+  --fg: #16181d;
+  --muted: #5f6672;
+  --line: #e3e6ea;
+  --accent: #e8a10c;
+  --accent-fg: #1d1500;
+  --danger: #c2410c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b;
+    --card: #1e2127;
+    --fg: #eceef1;
+    --muted: #9aa1ad;
+    --line: #2e333b;
+    --accent: #f5b62a;
+    --danger: #fb923c;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; } /* .f's display: grid would otherwise show hidden rows */
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { margin: 0 0 4px; font-size: 28px; }
+h2 { margin: 0 0 12px; font-size: 17px; }
+.sub, .muted { color: var(--muted); }
+code { background: var(--line); padding: 1px 5px; border-radius: 4px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-top: 18px; }
+.kind { display: flex; gap: 18px; margin-bottom: 12px; }
+.f { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; margin: 10px 0; }
+.f > span:first-child { color: var(--muted); }
+input[type="text"], input:not([type]), textarea {
+  width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line);
+  border-radius: 8px; padding: 7px 10px;
+}
+.name { display: flex; align-items: center; gap: 4px; }
+.name b { color: var(--muted); font-weight: 600; }
+.actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+button, .button {
+  font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 8px;
+  padding: 7px 16px; cursor: pointer;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+button.danger { color: var(--danger); }
+#msg, #backup-msg { margin: 0; }
+.error { color: var(--danger); }
+#list { list-style: none; margin: 0; padding: 0; }
+#list li { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+#list li:first-child { border-top: 0; }
+.face { width: 32px; height: 32px; object-fit: contain; font-size: 24px; text-align: center; line-height: 32px; }
+.what { min-width: 0; }
+.what .n { font-weight: 600; }
+.what .t, .what .k { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

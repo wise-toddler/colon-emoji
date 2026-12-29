@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="manifest.open_in_tab" content="true" />
+    <title>Colon Emoji: My emoji</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>My emoji</h1>
+        <p class="sub">
+          Add your own, then type <code>:name</code> in any text box to use them. Pictures go into editors that take
+          pasted images (email, chats, docs); text shortcuts work everywhere. They're kept in this browser only.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>Add one</h2>
+        <form id="add" autocomplete="off">
+          <div class="kind" role="radiogroup" aria-label="Kind">
+            <label><input type="radio" name="kind" value="image" checked /> Picture</label>
+            <label><input type="radio" name="kind" value="text" /> Text shortcut</label>
+          </div>
+          <label class="f">
+            <span>Name</span>
+            <span class="name"><b>:</b><input id="name" placeholder="party_parrot" maxlength="40" /><b>:</b></span>
+          </label>
+          <label class="f" id="image-row">
+            <span>Picture</span>
+            <input id="file" type="file" accept="image/png,image/gif,image/webp,image/jpeg" />
+          </label>
+          <label class="f" id="text-row" hidden>
+            <span>Types</span>
+            <textarea id="text" rows="2" maxlength="500" placeholder="¯\_(ツ)_/¯"></textarea>
+          </label>
+          <label class="f">
+            <span>Keywords</span>
+            <input id="tags" placeholder="optional: party, dance" />
+          </label>
+          <div class="actions">
+            <button type="submit" class="primary">Add</button>
+            <p id="msg" role="status"></p>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Yours <span id="count" class="muted"></span></h2>
+        <ul id="list"></ul>
+        <p id="empty" class="muted">None yet. Add a picture or a text shortcut above.</p>
+      </section>
+
+      <section class="card">
+        <h2>Backup</h2>
+        <p class="muted">
+          Export saves all of yours to a file; import adds them from one (in this browser or another). Do this before
+          reinstalling: removing the extension removes them.
+        </p>
+        <div class="actions">
+          <button id="export" type="button">Export</button>
+          <label class="button">Import<input id="import" type="file" accept=".json,application/json" hidden /></label>
+          <p id="backup-msg" role="status"></p>
+        </div>
+        <p id="usage" class="muted"></p>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

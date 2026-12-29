@@ -231,8 +231,11 @@ test('Enter is not swallowed when the token has vanished from the caret', async 
   const chat = page.locator('#chat');
   await chat.pressSequentially('hi :fir');
   await expect.poll(() => rows(page)).not.toBeNull();
-  await chat.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 2)); // the page selects text; no input event
-  await page.keyboard.press('Enter');
+  // The page selects text and Enter arrives in the same task, before any re-check could close the list.
+  await chat.evaluate((el: HTMLTextAreaElement) => {
+    el.setSelectionRange(0, 2);
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  });
   await expect(page.locator('#sent')).toHaveText('hi :fir|');
 });
 
@@ -312,4 +315,15 @@ test('the list goes when the page swaps the box by itself (no user event: Chrome
     document.getElementById('swapbox')!.replaceChildren(fresh);
   });
   await expect.poll(() => rows(page)).toBeNull();
+});
+
+test('a hushed word ends when the page clears the box by itself (no input event), so the next word gets a list', async ({ page }) => {
+  await page.locator('#kd').click();
+  await page.keyboard.type(':fir');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await page.keyboard.press('Escape');
+  await page.locator('#kd').evaluate((el) => (el.textContent = '')); // like Lexical after sending
+  await page.locator('#kd').click();
+  await page.keyboard.type(':fire');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe('🔥 :fire:');
 });
