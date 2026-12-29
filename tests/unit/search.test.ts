@@ -46,3 +46,32 @@ describe('search', () => {
     expect(index.some((x) => x.label === 'light skin tone')).toBe(false);
   });
 });
+
+describe('extra words from emojilib', () => {
+  // The top results before emojilib's words came in (0.3.2): they must not change.
+  const BEFORE: Record<string, string[]> = {
+    100: ['💯', '💶'], fire: ['🔥', '🧑‍🚒', '🚒'], ok: ['🆗', '👌', '🙆'], sad: ['😥', '😭', '🥺'],
+    heart: ['❤️', '😍', '♥️'], joy: ['😂', '😹', '🕹️'], smile: ['😄', '😃', '😺'], lol: ['🍭', '😂', '🤣'],
+    thumbs_up: ['👍'], cry: ['😢', '😿', '🔮'], love: ['💌', '🤟', '🏩'], party: ['🎉', '🥳', '😜'],
+    check: ['✅', '☑️', '✔️'], eyes: ['👀', '😊', '😁'], clap: ['👏', '🎬', '🪭'], pray: ['🙏', '📿', '🤲'],
+    cool: ['🆒', '😎', '😛'], laugh: ['😆', '😂', '🤣'], ship: ['🚢', '⚓', '🛳️'],
+  };
+
+  it('keeps the top results of common queries', () => {
+    for (const [q, want] of Object.entries(BEFORE)) {
+      expect(search(index, q, 3).map((h) => h.e).slice(0, want.length), q).toEqual(want);
+    }
+  });
+
+  it('finds more for words the CLDR keywords lack', () => {
+    expect(search(index, 'pink', 8).length).toBe(8);
+    expect(top('pink', 8)).toContain('🌸');
+    expect(top('deploy', 8)).toContain('🚀');
+    expect(top('valentines', 8)).toContain('❤️'); // matched although emojilib writes ❤ without U+FE0F
+  });
+
+  it('keeps prefix noise below the real matches', () => {
+    const bug = top('bug', 8);
+    expect(bug.indexOf('📯')).toBeGreaterThan(bug.indexOf('🐞')); // bugle after the bugs
+  });
+});

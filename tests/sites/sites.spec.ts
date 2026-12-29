@@ -13,6 +13,8 @@ interface Site {
   frame?: string;
   /** A single-line input: skip the "next Enter makes a new line" step (Enter would submit). */
   input?: boolean;
+  /** The site swaps its editor while loading (Wikipedia replaces the search box twice): wait for quiet first. */
+  settle?: boolean;
   /** The site has its own emoji list (Lexical's playground does): ours must step aside, and Enter is the site's. */
   own?: boolean;
   /** A code editor: no list expected, and Enter must still reach the editor (checked on `lines`). */
@@ -20,7 +22,7 @@ interface Site {
 }
 
 const SITES: Site[] = [
-  { name: 'Wikipedia search (input)', url: 'https://en.wikipedia.org/wiki/Main_Page', editor: 'input[name="search"]:visible', input: true },
+  { name: 'Wikipedia search (input)', url: 'https://en.wikipedia.org/wiki/Main_Page', editor: 'input[name="search"]:visible', input: true, settle: true },
   { name: 'ProseMirror', url: 'https://prosemirror.net/examples/basic/', editor: '.ProseMirror' },
   { name: 'Lexical playground', url: 'https://playground.lexical.dev/', editor: '.ContentEditable__root', own: true },
   { name: 'Draft.js', url: 'https://draftjs.org/', editor: '.public-DraftEditor-content' },
@@ -63,6 +65,7 @@ for (const site of SITES) {
       if (m.type() === 'error' && m.location().url.startsWith('chrome-extension://')) extErrors.push(m.text());
     });
     await page.goto(site.url, { waitUntil: 'domcontentloaded' });
+    if (site.settle) await page.waitForLoadState('networkidle');
     const frame = await editorFrame(page, site);
     const editor = frame.locator(site.editor).first();
     await editor.waitFor({ state: 'attached', timeout: 30_000 });

@@ -50,6 +50,8 @@ MUTANTS = [
     ("Enter picks from the stale list", "entrypoints/content.ts", "        if (watching && watching.token !== shown.token) held = true;\n        else if", "        if", "newer word|held Enter"),
     ("late site list not watched", "entrypoints/content.ts", "      for (const n of [f.el, f.el.closest('[role=\"combobox\"]')]) if (n) siteWatch.observe(n, { attributeFilter });\n", "", "comes up late|opens late"),
     ("times look like emoji", "lib/rival.ts", "const EMOJI = /\\p{Extended_Pictographic}|:[a-z0-9_+-]*[a-z][a-z0-9_+-]*:/u;", "const EMOJI = /\\p{Extended_Pictographic}|:[a-z0-9_+-]+:/u;", "unit:not times"),
+    ("emojilib words ignored", "lib/search.ts", "  if (best <= MORE_EXACT) return best;\n  for (const m of x.more) {", "  if (best <= MORE_EXACT) return best;\n  for (const m of []) {", "unit:finds more for words"),
+    ("emojilib words outrank the rest", "lib/search.ts", "const MORE_EXACT = 2.5;", "const MORE_EXACT = 0.5;", "unit:keeps the top results"),
     ("⚙ does nothing", "lib/popup.ts", "() => this.actions.settings()", "() => undefined", "opens My emoji"),
     ("Escape before answer ignored", "entrypoints/content.ts", "        else if (e.key === 'Escape' && watching) dismiss(); // a list on its way must not open after Esc\n", "", "Escape before"),
 ]

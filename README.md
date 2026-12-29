@@ -4,7 +4,8 @@ WhatsApp-style emoji autocomplete for any text box. Type `:` and two or more let
 pick from the list, and the emoji replaces what you typed.
 
 - **Keys:** ↑/↓ move, Enter or Tab picks, Esc closes; clicking a row picks it too.
-- **Matches:** GitHub/Slack shortcodes, CLDR names and keywords; popular emoji first.
+- **Matches:** GitHub/Slack shortcodes, CLDR names and keywords, plus emojilib's extra words (ranked below those);
+  popular emoji first.
 - **Works in:** inputs, textareas and rich editors, iframes and shadow DOM included. Checked live: ProseMirror,
   Lexical, Draft.js, Slate, Quill, CKEditor 5, TinyMCE, Wikipedia search (`npm run sites`).
 - **Doesn't trigger on:** `http://`, `10:30` or `word:word`; the fields and sites it never touches are under Privacy.
@@ -44,3 +45,8 @@ npm run mutate        # breaks each guard in turn; the e2e tests must catch ever
 npm run sites         # real-site smoke on public editor demos (network, logged out, typing only)
 npm run data          # regenerates data/emoji.json from emojibase-data
 ```
+
+## Credits
+Emoji data from [emojibase](https://github.com/milesj/emojibase) (MIT, © Miles Johnson) and
+[emojilib](https://github.com/muan/emojilib) (MIT, © Mu-An Chiou); both notices ship in the package as
+`THIRD_PARTY_NOTICES.txt`.
