@@ -33,6 +33,9 @@ MUTANTS = [
     ("off list ignored", "entrypoints/background.ts", "        if ([hostOf(top), hostOf(sender.url)].some((h) => isOff(off, h))) return sendResponse([]);\n", "", "switch turns the list off|also covers"),
     ("off goes by the frame only", "entrypoints/background.ts", "[hostOf(top), hostOf(sender.url)]", "[hostOf(sender.url)]", "also covers its iframes"),
     ("off not followed live", "entrypoints/background.ts", "    if (changes[OFF_KEY]) off = parseOff(changes[OFF_KEY].newValue);", "", "without a reload"),
+    ("modulepreload polyfill back", "wxt.config.ts", "  vite: () => ({ build: { modulePreload: false } }),\n", "", "no network APIs"),
+    ("missing picture is silent", "entrypoints/content.ts", "      if (typeof url !== 'string') return popup.note(", "      if (typeof url !== 'string') return void (", "missing its picture"),
+    ("storage failure blocks search", "lib/stored.ts", "    return { customs: [], off: [] }; // built-in emoji still answer", "    throw new Error('storage');", "unit:carries on with nothing"),
     ("⚙ does nothing", "lib/popup.ts", "() => this.actions.settings()", "() => undefined", "opens My emoji"),
     ("Escape before answer ignored", "entrypoints/content.ts", "        else if (e.key === 'Escape' && watching) dismiss(); // a list on its way must not open after Esc\n", "", "Escape before"),
 ]
@@ -45,7 +48,9 @@ for name, path, old, new, grep in MUTANTS:
     p.write_text(src.replace(old, new))
     try:
         subprocess.run(["npx", "wxt", "build"], check=True, capture_output=True)
-        r = subprocess.run(["npx", "playwright", "test", "--grep", grep], capture_output=True, text=True)
+        # "unit:<name>" runs that vitest test; anything else is a Playwright --grep.
+        cmd = ["npx", "vitest", "run", "-t", grep[5:]] if grep.startswith("unit:") else ["npx", "playwright", "test", "--grep", grep]
+        r = subprocess.run(cmd, capture_output=True, text=True)
         killed = r.returncode != 0
         print(("killed  " if killed else "SURVIVED"), name)
         bad += not killed

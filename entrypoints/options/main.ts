@@ -127,8 +127,9 @@ function deleteButton(c: Custom): HTMLButtonElement {
       setTimeout(() => ((b.dataset.sure = ''), (b.textContent = 'Delete')), CONFIRM_MS);
       return;
     }
-    await browser.storage.local.remove(imageKey(c.name));
+    // The list first, then the picture: a pick in between finds no entry, never an entry without its picture.
     await save(customs.filter((x) => x.name !== c.name), {});
+    await browser.storage.local.remove(imageKey(c.name));
     say('msg', `Deleted :${c.name}:`);
   });
   return b;

@@ -2,6 +2,8 @@ import { defineConfig } from 'wxt';
 
 export default defineConfig({
   imports: false,
+  // No modulepreload polyfill: it calls fetch(), and the extension makes no network calls at all.
+  vite: () => ({ build: { modulePreload: false } }),
   manifest: {
     name: 'Colon Emoji',
     description:

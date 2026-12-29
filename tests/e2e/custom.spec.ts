@@ -167,3 +167,18 @@ test('the form shows the picture field or the text field, never both', async ({ 
   await expect(p.locator('#text-row')).toBeVisible();
   await expect(p.locator('#image-row')).toBeHidden();
 });
+
+test('a picture that lost its image says so (the token stays)', async ({ context, page }) => {
+  await addBoth(context, page);
+  const p = await myEmoji(context);
+  await p.evaluate(() => {
+    const { chrome } = globalThis as unknown as { chrome: { storage: { local: { remove(k: string): Promise<void> } } } };
+    return chrome.storage.local.remove('img:partyparrot');
+  });
+  await page.locator('#attach').click();
+  await page.keyboard.type('look :partyp');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => note(page)).toBe(':partyparrot: is missing its picture: add it again in My emoji');
+  await expect(page.locator('#attach')).toHaveText('look :partyp');
+});

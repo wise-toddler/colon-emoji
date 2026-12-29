@@ -14,7 +14,7 @@ pick from the list, and the emoji replaces what you typed.
 - **Permissions:** only `storage` (for your own emoji), plus a content script on http/https pages, which is needed to see typing.
 - **Network:** none. Nothing is fetched or sent anywhere, and there is no remote code. Search runs in the extension's own background worker.
 - **Stored, on this device only:** your own emoji (names, keywords, text shortcuts, pictures and their thumbnails). Typed text is never stored: the script reads only the ~64 characters before the caret, in the focused box.
-- **When you pick one of your pictures,** it is pasted into the box you're typing in, like any paste, and the site may then upload it.
+- **When you pick one of your pictures,** it is pasted into the box you're typing in, like any paste, and the site may then upload it. (Known gap: a site that cancels pastes only to block them looks like one that took the picture as an attachment, so the `:name` goes and nothing appears.)
 - **Never in:** password or one-time-code fields, code editors (CodeMirror, Monaco, Ace), or hidden key-catcher boxes. **Skipped sites:** WhatsApp Web, Slack, Discord, GitHub (their own `:` lists), Google Docs and Figma (canvas editors): `SKIP_SITES` in `lib/skip.ts`.
 
 ## Your own emoji

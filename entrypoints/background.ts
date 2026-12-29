@@ -4,6 +4,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 import rows from '../data/emoji.json';
 import { CUSTOM_KEY, imageKey, isImageData, parseCustoms, type Custom } from '../lib/custom';
 import { hostOf, isOff, OFF_KEY, parseOff } from '../lib/sites';
+import { loadStored } from '../lib/stored';
 import { buildIndex, search, type Index, type Row } from '../lib/search';
 
 const LIMIT = 8;
@@ -14,9 +15,9 @@ export default defineBackground(() => {
   let off: string[] = [];
   let index: Index | null = null;
 
-  const loaded = browser.storage.local.get([CUSTOM_KEY, OFF_KEY]).then((v) => {
-    customs = parseCustoms(v[CUSTOM_KEY]);
-    off = parseOff(v[OFF_KEY]);
+  const loaded = loadStored((keys) => browser.storage.local.get(keys)).then((v) => {
+    customs = v.customs;
+    off = v.off;
   });
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
