@@ -1,4 +1,4 @@
-import { clickRow, expect, ORIGIN, rows, session, test } from './fixtures';
+import { clickButton, clickRow, expect, header, ORIGIN, rowCentre, rows, session, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto(`${ORIGIN}/`);
@@ -192,10 +192,14 @@ test('keys are not stolen once the field has scrolled off screen', async ({ page
 });
 
 test('a list that opens under a still mouse pointer keeps its first row selected', async ({ page }) => {
-  const box = (await page.locator('#inp').boundingBox())!;
-  const [x, y] = [box.x + 40, box.y + box.height + 60]; // where the 2nd row will appear
-  await page.mouse.move(x, y);
+  // Learn where the 2nd row appears, then clear the box (which ends the word) and park the pointer there.
   await page.locator('#inp').focus();
+  await page.keyboard.type(':jo');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  const { x, y } = await rowCentre(page, 1);
+  await page.locator('#inp').fill('');
+  await expect.poll(() => rows(page)).toBeNull();
+  await page.mouse.move(x, y);
   await page.keyboard.type(':jo');
   await expect.poll(() => rows(page)).not.toBeNull();
   // What Chrome sends when content changes under a still pointer (seen on CKEditor's demo): a move with no movement.
@@ -263,5 +267,49 @@ test('backspacing the token in a shadow-DOM input the page edits itself closes t
   await expect.poll(async () => (await rows(page))?.[0]).toBe('🔥 :fire:');
   for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
   await expect(page.locator('#sbk')).toHaveValue('so :');
+  await expect.poll(() => rows(page)).toBeNull();
+});
+
+test('the header names the query, and × closes the list with focus kept in the field', async ({ page }) => {
+  const inp = page.locator('#inp');
+  await inp.pressSequentially('hey :fir');
+  await expect.poll(() => header(page)).toBe('Emoji matching :fir ×');
+  await clickButton(page, 'Close (Esc)');
+  await expect.poll(() => rows(page)).toBeNull();
+  await expect(inp).toBeFocused();
+  await expect(inp).toHaveValue('hey :fir');
+});
+
+for (const how of ['×', 'Esc'] as const) {
+  test(`after ${how}, the rest of that word gets no list; the next word does`, async ({ page }) => {
+    const inp = page.locator('#inp');
+    await inp.pressSequentially(':fir');
+    await expect.poll(() => rows(page)).not.toBeNull();
+    if (how === '×') await clickButton(page, 'Close (Esc)');
+    else await page.keyboard.press('Escape');
+    await page.keyboard.type('e');
+    await page.keyboard.press('Backspace');
+    await page.waitForTimeout(300);
+    expect(await rows(page)).toBeNull();
+    await page.keyboard.type(' :fire');
+    await expect.poll(async () => (await rows(page))?.[0]).toBe('🔥 :fire:');
+  });
+}
+
+test('the list goes when a chat box is swapped for a new one on Send (beside the box)', async ({ page }) => {
+  await page.locator('#swap').pressSequentially('yo :fir');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await page.locator('#send').click();
+  await expect.poll(() => rows(page)).toBeNull();
+});
+
+test('the list goes when the page swaps the box by itself (no user event: Chrome fires focusout)', async ({ page }) => {
+  await page.locator('#swap').pressSequentially('yo :fir');
+  await expect.poll(() => rows(page)).not.toBeNull();
+  await page.evaluate(() => {
+    const fresh = document.createElement('input');
+    fresh.id = 'swap';
+    document.getElementById('swapbox')!.replaceChildren(fresh);
+  });
   await expect.poll(() => rows(page)).toBeNull();
 });

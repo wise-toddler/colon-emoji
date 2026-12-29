@@ -27,13 +27,29 @@ export default defineContentScript({
     // The token whose list is shown or on its way, re-checked when the selection moves without an input event.
     let watching: { f: Field; token: string } | null = null;
     let recheckQueued = false;
-    const popup = new Popup((hit) => void pick(hit));
+    // A token the list was closed on (× or Esc): no list while that word is still being typed.
+    let hushed: { el: HTMLElement; token: string } | null = null;
+    const popup = new Popup({ pick: (hit) => void pick(hit), dismiss });
 
     function close(): void {
       seq++;
       field = null;
       watching = null;
       popup.hide();
+    }
+
+    /** Closes the list and keeps it closed for the rest of this word. */
+    function dismiss(): void {
+      if (watching) hushed = { el: watching.f.el, token: watching.token };
+      close();
+    }
+
+    /** True while the user keeps typing (or backspacing) a word they closed the list on. */
+    function isHushed(f: Field, token: string): boolean {
+      if (!hushed || hushed.el !== f.el) return false;
+      if (token.startsWith(hushed.token) || hushed.token.startsWith(token)) return true;
+      hushed = null; // another word: the hush is over
+      return false;
     }
 
     /** While a list is shown or on its way: if the token changed with no input event (an editor that handles
@@ -71,15 +87,20 @@ export default defineContentScript({
       const before = f.textBefore();
       const t = before === null ? null : findTrigger(before);
       // Layout and ancestors are read only once a ":xx" token is there.
-      if (!t || !onScreen(f.el) || inCodeEditor(f.el)) return close();
+      if (!t || !onScreen(f.el) || inCodeEditor(f.el)) {
+        if (!t && hushed?.el === f.el) hushed = null; // the word is over: the same word later gets its list
+        return close();
+      }
+      const token = (before ?? '').slice(-t.length);
+      if (isHushed(f, token)) return close();
       const my = ++seq;
-      watching = { f, token: (before ?? '').slice(-t.length) };
+      watching = { f, token };
       const hits = await ask(t.query);
       if (my !== seq) return; // a newer keystroke (or a close) came in while the worker answered
       if (!hits.length) return close();
       field = f;
       tokenLen = t.length;
-      popup.show(hits, f.anchor(t.length));
+      popup.show(hits, t.query, f.anchor(t.length));
     }
 
     function onInput(e: Event): void {
@@ -94,14 +115,15 @@ export default defineContentScript({
       // Steal keys only while the list is really there: shown, with a selection, its field still on screen.
       if (!popup.isOpen || !popup.current() || !field || !onScreen(field.el)) {
         if (popup.isOpen) close();
-        else if (e.key === 'Escape' || CLOSERS.has(e.key)) seq++; // a list still on its way must not open after this
+        else if (e.key === 'Escape' && watching) dismiss(); // a list on its way must not open after Esc
+        else if (CLOSERS.has(e.key)) seq++;
         return;
       }
       if (CLOSERS.has(e.key)) return close();
       const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
       if (e.key === 'ArrowDown') popup.move(1);
       else if (e.key === 'ArrowUp') popup.move(-1);
-      else if (e.key === 'Escape') close();
+      else if (e.key === 'Escape') dismiss();
       else if ((e.key === 'Enter' && plain) || e.key === 'Tab') {
         const hit = popup.current();
         if (!hit || !pick(hit)) return close(); // nothing replaced: the key keeps its usual job

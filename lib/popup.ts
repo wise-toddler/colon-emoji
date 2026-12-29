@@ -1,4 +1,5 @@
-// The suggestion list: WhatsApp-like rows (emoji + :code:) in the closed shadow root, never taking focus.
+// The suggestion list (emoji + :code:) in the closed shadow root: a header with ×, rows, and a footer with key
+// hints. It never takes focus.
 import type { Anchor } from './caret';
 import { shadow } from './host';
 import type { Hit } from './search';
@@ -7,38 +8,69 @@ const GAP = 4;
 const EDGE = 8;
 
 const CSS = `
-.box { position: fixed; min-width: 200px; max-width: 320px; padding: 4px; border-radius: 10px; box-sizing: border-box;
-  background: #fff; color: #111b21; box-shadow: 0 4px 16px rgba(11, 20, 26, .18), 0 0 0 1px rgba(11, 20, 26, .06);
-  font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; cursor: default;
-  overflow-y: auto; overscroll-behavior: contain; }
+.box { position: fixed; min-width: 220px; max-width: 320px; padding: 4px; border-radius: 10px; box-sizing: border-box;
+  display: flex; flex-direction: column; background: #fff; color: #111b21;
+  box-shadow: 0 4px 16px rgba(11, 20, 26, .18), 0 0 0 1px rgba(11, 20, 26, .06);
+  font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; cursor: default; }
+.box[hidden] { display: none; }
+.hd, .ft { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px 2px 10px;
+  font-size: 12px; color: #667781; }
+.hd b { color: #111b21; font-weight: 600; }
+.ft { border-top: 1px solid rgba(11, 20, 26, .08); margin-top: 2px; padding-top: 4px; font-size: 11px; }
+.btn { all: unset; width: 22px; height: 22px; border-radius: 6px; text-align: center; line-height: 22px; font-size: 14px;
+  color: #667781; cursor: pointer; }
+.btn:hover { background: rgba(11, 20, 26, .08); color: #111b21; }
+.rows { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
 .row { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 6px; white-space: nowrap; }
 .row.on { background: #e7fce3; }
-.e { font-size: 20px; width: 26px; text-align: center; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+.e { font-size: 20px; min-width: 26px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; text-align: center;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
 .c { overflow: hidden; text-overflow: ellipsis; color: #54656f; }
 .row.on .c { color: #111b21; }
 @media (prefers-color-scheme: dark) {
   .box { background: #233138; color: #e9edef; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); }
+  .hd, .ft, .btn { color: #8696a0; }
+  .hd b, .btn:hover { color: #e9edef; }
+  .btn:hover { background: rgba(255, 255, 255, .08); }
+  .ft { border-top-color: rgba(255, 255, 255, .08); }
   .row.on { background: #2a3942; }
   .c, .row.on .c { color: #d1d7db; }
 }`;
 
+export interface PopupActions {
+  pick(hit: Hit): void;
+  /** The × was clicked. */
+  dismiss(): void;
+}
+
+/** A small element with a class and optional text. */
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
 export class Popup {
   private box: HTMLElement | null = null;
+  private query: HTMLElement | null = null;
+  private rows: HTMLElement | null = null;
   private hits: Hit[] = [];
   private active = 0;
 
-  constructor(private onPick: (hit: Hit) => void) {}
+  constructor(private actions: PopupActions) {}
 
   get isOpen(): boolean {
-    return this.box !== null && this.box.isConnected && !this.box.hidden;
+    return this.box !== null && this.box.isConnected && !this.box.hidden && this.hits.length > 0;
   }
 
-  /** Shows `hits` under (or above, if no room) the anchor, first row selected. */
-  show(hits: Hit[], at: Anchor): void {
+  /** Shows `hits` for ":query" under (or above, if no room) the anchor, first row selected. */
+  show(hits: Hit[], query: string, at: Anchor): void {
     const box = this.ensureBox();
     this.hits = hits;
     this.active = 0;
-    box.replaceChildren(...hits.map((h, i) => this.row(h, i)));
+    this.query!.replaceChildren('Emoji matching ', el('b', '', `:${query}`));
+    this.rows!.replaceChildren(...hits.map((h, i) => this.row(h, i)));
     box.hidden = false;
     this.place(box, at);
   }
@@ -49,6 +81,7 @@ export class Popup {
   }
 
   hide(): void {
+    this.hits = [];
     if (this.box) this.box.hidden = true;
   }
 
@@ -64,40 +97,49 @@ export class Popup {
   private ensureBox(): HTMLElement {
     const root = shadow();
     if (this.box && this.box.isConnected) return this.box;
-    const style = document.createElement('style');
-    style.textContent = CSS;
-    const box = document.createElement('div');
-    box.className = 'box';
-    box.setAttribute('role', 'listbox');
-    // Keep focus (and the caret) in the text box when the list is clicked.
+    const style = el('style', '', CSS);
+    const box = el('div', 'box');
+    // Keep focus (and the caret) in the text box when anything in the list is clicked.
     box.addEventListener('mousedown', (e) => e.preventDefault());
+    const close = this.button('×', 'Close (Esc)', () => this.actions.dismiss());
+    this.query = el('span', 'q');
+    this.rows = el('div', 'rows');
+    this.rows.setAttribute('role', 'listbox');
+    const hd = el('div', 'hd');
+    hd.append(this.query, close);
+    const ft = el('div', 'ft');
+    ft.append(el('span', '', '↑↓ move · ↵ pick · esc close'));
+    box.append(hd, this.rows, ft);
     root.append(style, box);
     this.box = box;
     return box;
   }
 
+  private button(text: string, label: string, onClick: () => void): HTMLElement {
+    const b = el('button', 'btn', text);
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.tabIndex = -1;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
   private row(hit: Hit, i: number): HTMLElement {
-    const row = document.createElement('div');
-    row.className = i === this.active ? 'row on' : 'row';
+    const row = el('div', i === this.active ? 'row on' : 'row');
     row.setAttribute('role', 'option');
-    const e = document.createElement('span');
-    e.className = 'e';
-    e.textContent = hit.e;
-    const c = document.createElement('span');
-    c.className = 'c';
-    c.textContent = `:${hit.code}:`;
-    row.append(e, c);
+    row.append(el('span', 'e', hit.e), el('span', 'c', `:${hit.code}:`));
     // Only a real pointer move selects: Chrome also fires mousemove when the list appears under a still pointer.
     row.addEventListener('mousemove', (e) => (e.movementX || e.movementY) && this.select(i));
-    row.addEventListener('click', () => this.onPick(hit));
+    row.addEventListener('click', () => this.actions.pick(hit));
     return row;
   }
 
   private select(i: number): void {
-    if (!this.box || i === this.active) return;
-    this.box.children[this.active]?.classList.remove('on');
-    this.box.children[i]?.classList.add('on');
-    this.box.children[i]?.scrollIntoView({ block: 'nearest' });
+    const rows = this.rows;
+    if (!rows || i === this.active) return;
+    rows.children[this.active]?.classList.remove('on');
+    rows.children[i]?.classList.add('on');
+    rows.children[i]?.scrollIntoView({ block: 'nearest' });
     this.active = i;
   }
 

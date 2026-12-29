@@ -64,6 +64,16 @@ const MAIN = `<!doctype html><meta charset="utf-8">
     setTimeout(() => backspace(late), 30);
   });
 </script>
+<div><span id="swapbox"><input id="swap" type="text"></span><button id="send" type="button">Send</button></div>
+<script>
+  // Some chat apps replace the box on send.
+  send.addEventListener('click', () => {
+    const fresh = document.createElement('input');
+    fresh.id = 'swap';
+    fresh.type = 'text';
+    swapbox.replaceChildren(fresh);
+  });
+</script>
 <div class="cm-editor"><div id="code" contenteditable="true" style="min-height:24px;border:1px solid #999"></div></div>
 <script>
   // A chat box that sends on Enter (keydown on the field, like most chat apps).
@@ -188,25 +198,66 @@ export async function session(page: Page): Promise<CDPSession> {
   return cdp;
 }
 
-/** The popup's list element when it shows (searching iframes too), else null. */
+/** The popup's box when it shows (searching iframes too), else null. */
 async function openBox(cdp: CDPSession): Promise<DomNode | null> {
   const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: DomNode };
-  const box = find(root, (n) => attr(n, 'class') === 'box' && attr(n, 'role') === 'listbox');
+  const box = find(root, (n) => attr(n, 'class') === 'box');
   return box && attr(box, 'hidden') === undefined ? box : null;
+}
+
+/** The list inside the open popup (its rows are the children). */
+async function openList(cdp: CDPSession): Promise<DomNode | null> {
+  const box = await openBox(cdp);
+  return box && find(box, (n) => attr(n, 'role') === 'listbox');
 }
 
 /** The open popup's rows as "😂 :joy:", or null when no popup shows. */
 export async function rows(page: Page): Promise<string[] | null> {
-  const box = await openBox(await session(page));
-  return box ? (box.children ?? []).map(text) : null;
+  const list = await openList(await session(page));
+  return list ? (list.children ?? []).map(text) : null;
 }
 
-/** Clicks row `i` of the open popup with the real mouse. */
+/** The open popup's header text ("Emoji matching :fir"), or null. */
+export async function header(page: Page): Promise<string | null> {
+  const box = await openBox(await session(page));
+  const hd = box && find(box, (n) => attr(n, 'class') === 'hd');
+  return hd ? text(hd).replace(/\s+/g, ' ').trim() : null;
+}
+
+/** The centre of a node on screen. */
+async function centre(cdp: CDPSession, node: DomNode): Promise<{ x: number; y: number }> {
+  const { model } = (await cdp.send('DOM.getBoxModel', { nodeId: node.nodeId })) as { model: { content: number[] } };
+  const [x1 = 0, y1 = 0, , , x3 = 0, y3 = 0] = model.content;
+  return { x: (x1 + x3) / 2, y: (y1 + y3) / 2 };
+}
+
+/** Clicks the centre of a node with the real mouse. */
+async function clickNode(page: Page, cdp: CDPSession, node: DomNode): Promise<void> {
+  const { x, y } = await centre(cdp, node);
+  await page.mouse.click(x, y);
+}
+
+/** Where row `i` of the open popup is on screen. */
+export async function rowCentre(page: Page, i: number): Promise<{ x: number; y: number }> {
+  const cdp = await session(page);
+  const row = (await openList(cdp))?.children?.[i];
+  if (!row) throw new Error(`no popup row ${i}`);
+  return centre(cdp, row);
+}
+
+/** Clicks row `i` of the open popup. */
 export async function clickRow(page: Page, i: number): Promise<void> {
   const cdp = await session(page);
-  const row = (await openBox(cdp))?.children?.[i];
+  const row = (await openList(cdp))?.children?.[i];
   if (!row) throw new Error(`no popup row ${i}`);
-  const { model } = (await cdp.send('DOM.getBoxModel', { nodeId: row.nodeId })) as { model: { content: number[] } };
-  const [x1 = 0, y1 = 0, , , x3 = 0, y3 = 0] = model.content;
-  await page.mouse.click((x1 + x3) / 2, (y1 + y3) / 2);
+  await clickNode(page, cdp, row);
+}
+
+/** Clicks a button in the open popup by its label ("Close (Esc)"). */
+export async function clickButton(page: Page, label: string): Promise<void> {
+  const cdp = await session(page);
+  const box = await openBox(cdp);
+  const b = box && find(box, (n) => attr(n, 'aria-label') === label);
+  if (!b) throw new Error(`no popup button ${label}`);
+  await clickNode(page, cdp, b);
 }

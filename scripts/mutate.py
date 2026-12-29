@@ -20,10 +20,15 @@ MUTANTS = [
     ("cancelled beforeinput not watched", "entrypoints/content.ts", "      ['beforeinput', onBeforeInput],\n", "", "model-driven"),
     ("Enter swallowed when token gone", "entrypoints/content.ts", "if (!hit || !pick(hit)) return close();", "if (hit) pick(hit);", "not swallowed"),
     ("no selectionchange re-check", "entrypoints/content.ts", "      ['selectionchange', onSelectionChange],\n", "", "fires no input event"),
-    ("Escape before answer ignored", "entrypoints/content.ts", "if (e.key === 'Escape' || CLOSERS.has(e.key)) seq++;", "", "Escape before"),
+    ("no hush after close", "entrypoints/content.ts", "      if (isHushed(f, token)) return close();\n", "", "rest of that word"),
+    ("× does nothing", "lib/popup.ts", "() => this.actions.dismiss()", "() => undefined", "× closes the list"),
+    ("no close on focusout", "entrypoints/content.ts", "      ['focusout', onAway],\n", "", "swaps the box by itself"),
+    ("Escape before answer ignored", "entrypoints/content.ts", "        else if (e.key === 'Escape' && watching) dismiss(); // a list on its way must not open after Esc\n", "", "Escape before"),
 ]
+ONLY = sys.argv[1:]  # optional name filters: python3 scripts/mutate.py hover Escape
 bad = 0
 for name, path, old, new, grep in MUTANTS:
+    if ONLY and not any(o in name for o in ONLY): continue
     p = pathlib.Path(path); src = p.read_text()
     if src.count(old) != 1: print(f"?? {name}: pattern not found once"); bad += 1; continue
     p.write_text(src.replace(old, new))
