@@ -1,6 +1,6 @@
 # Colon Emoji
 
-WhatsApp-style emoji autocomplete for any text box. Type `:` and two or more letters (`:joy`, `:+1`, `:happy`, `:thumbs_up`),
+Emoji autocomplete for almost any text box. Type `:` and two or more letters (`:joy`, `:+1`, `:happy`, `:thumbs_up`),
 pick from the list, and the emoji replaces what you typed.
 
 - **Keys:** ↑/↓ move, Enter or Tab picks, Esc (or the list's ×) closes for the rest of that word; clicking a row picks it.
@@ -58,3 +58,6 @@ npm run data          # regenerates data/emoji.json from emojibase-data
 Emoji data from [emojibase](https://github.com/milesj/emojibase) (MIT, © Miles Johnson) and
 [emojilib](https://github.com/muan/emojilib) (MIT, © Mu-An Chiou); both notices ship in the package as
 `THIRD_PARTY_NOTICES.txt`.
+
+## License
+[MIT](LICENSE). The bundled emoji data keeps its own MIT notices (see Credits).

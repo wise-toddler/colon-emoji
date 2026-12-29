@@ -7,12 +7,12 @@ Images: `npm run store:shots` → `store/images/` (all made from our own demo pa
 Colon Emoji
 
 ## Summary (Chrome: max 132 characters; it's the manifest description)
-Type ":" and a word in any text box to pick an emoji. Add your own pictures and text shortcuts. Works offline.
+Type ":" and a word in almost any text box to pick an emoji. Add your own pictures and text shortcuts. Works offline.
 
 ## Description (Edge: 250–10,000 characters)
-Type a colon and a word in any text box, and Colon Emoji suggests matching emoji right there. Pick one with Enter,
-Tab or a click, and it replaces what you typed. It's the quick emoji autocomplete you know from chat apps, now in
-every text box on the web: email, social posts, chats, comments, docs and forms.
+Type a colon and a word in almost any text box, and Colon Emoji suggests matching emoji right there. Pick one with
+Enter, Tab or a click, and it replaces what you typed. It's the quick emoji autocomplete you know from chat apps, now
+in almost any text box on the web: email, social posts, chats, comments and forms.
 
 • Find emoji by name or keyword: :fire, :thumbs_up, :+1, :happy, :pink, :ship
 • Add your own: pictures (PNG, GIF, WebP or JPG; GIFs stay animated) and text shortcuts, such as :shrug → ¯\_(ツ)_/¯
@@ -23,6 +23,8 @@ every text box on the web: email, social posts, chats, comments, docs and forms.
   lets theirs work
 • Turn it off for any site from the toolbar button
 • Back up your own emoji to a file and restore them in any browser
+
+Doesn't work in Google Docs or Figma, which draw their own text.
 
 Private by design: Colon Emoji works entirely in your browser and makes no network requests. It reads only the few
 characters before your cursor, to notice a :word, and never stores or sends what you type. Your own emoji, pins and

@@ -8,7 +8,8 @@ you typed. It works entirely inside your browser.
 ## What it reads
 - **The few characters right before your cursor** in the text box you're typing in (at most 64), to notice a `:word`.
   This is read on your device and is never stored or sent anywhere.
-- It never runs in password or one-time-code fields, code editors, or on sites that show their own emoji suggestions.
+- It never runs in password or one-time-code fields or code editors, and stays off on a few sites with their own
+  emoji suggestions (WhatsApp Web, Slack, Discord, GitHub). When another site shows its own emoji list, it hides.
 
 ## What it keeps, on your device only
 Stored with your browser's extension storage (`chrome.storage.local`), never synced or sent:

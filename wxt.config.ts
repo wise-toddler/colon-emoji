@@ -16,7 +16,7 @@ export default defineConfig({
   manifest: {
     name: 'Colon Emoji',
     description:
-      'Type ":" and a word in any text box to pick an emoji. Add your own pictures and text shortcuts. Works offline.',
+      'Type ":" and a word in almost any text box to pick an emoji. Add your own pictures and text shortcuts. Works offline.',
     // storage: your own emoji, kept in this browser. scripting + host access (the same sites the content script
     // runs on): to keep working in tabs that were open before an update.
     permissions: ['storage', 'scripting'],

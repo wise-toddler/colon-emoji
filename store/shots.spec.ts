@@ -101,7 +101,7 @@ async function addOwn(context: BrowserContext, page: Page): Promise<Page> {
 }
 
 test('1 suggest', async ({ page }) => {
-  await scene(page, 'Type <em>:</em> and a word. Pick an emoji.', 'In any text box, on any site. ↑ ↓ to move, Enter to pick.');
+  await scene(page, 'Type <em>:</em> and a word. Pick an emoji.', 'In almost any text box. ↑ ↓ to move, Enter to pick.');
   await typeInBox(page, 'Love this, team :heart');
   await page.screenshot({ path: `${OUT}/1-suggest.png` });
 });
