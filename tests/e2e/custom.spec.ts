@@ -64,7 +64,7 @@ test('a chat that attaches the picture gets the file, and the :name text goes', 
   await addBoth(context, page);
   await page.locator('#attach').click();
   await page.keyboard.type('look :partyp');
-  await expect.poll(async () => (await rows(page))?.[0]).toBe(' :partyparrot:');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe(':partyparrot:');
   expect(await thumbPainted(page, 0)).toBe(true);
   await page.keyboard.press('Enter');
   await expect(page.locator('#attach')).toHaveAttribute('data-got', 'partyparrot.png image/png true');
@@ -154,7 +154,7 @@ test('export, delete everything, import: all back, pictures working', async ({ c
   await expect(p.locator('#list li')).toHaveCount(2);
   await page.locator('#attach').click();
   await page.keyboard.type(':partyp');
-  await expect.poll(async () => (await rows(page))?.[0]).toBe(' :partyparrot:');
+  await expect.poll(async () => (await rows(page))?.[0]).toBe(':partyparrot:');
   await page.keyboard.press('Enter');
   await expect(page.locator('#attach')).toHaveAttribute('data-got', 'partyparrot.png image/png true');
 });

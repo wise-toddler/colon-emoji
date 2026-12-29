@@ -1,15 +1,25 @@
 // Pure emoji search: ranks rows of data/emoji.json against a typed ":query" the way WhatsApp does (names + keywords).
 import type { Custom } from './custom';
+import type { Usage } from './usage';
 
 /** One row of data/emoji.json: emoji, CLDR label, shortcodes (GitHub's first), CLDR keywords, emojilib's extra words. */
 export type Row = [emoji: string, label: string, codes: string[], tags: string[], more?: string[]];
 
-/** What the popup shows for one match: an emoji, or one of yours (a text shortcut, or an image by its thumbnail). */
+/** What the popup shows for one match: an emoji, or one of yours (a text shortcut, or an image by its thumbnail).
+ * `key` names it for usage and pins (the emoji itself, or my:<name>); no counts ever go to the page. */
 export interface Hit {
   e: string;
   code: string;
+  key: string;
   kind?: Custom['kind'];
   thumb?: string;
+  pinned?: boolean;
+}
+
+/** How you use emoji: pick counts (only reorder equal matches) and pins (first whenever they match). */
+export interface Prefs {
+  usage: Usage;
+  pins: Set<string>;
 }
 
 interface Entry extends Hit {
@@ -38,13 +48,15 @@ const NO_MATCH = Infinity;
 export function buildIndex(rows: Row[], customs: Custom[] = []): Index {
   const mine = customs.map((c): Entry => {
     const label = c.name.replace(/[_-]+/g, ' ');
-    const base = { code: c.name, codes: [c.name], label, words: label.split(' '), tags: c.tags, more: [], kind: c.kind };
+    const base = {
+      code: c.name, key: `my:${c.name}`, codes: [c.name], label, words: label.split(' '), tags: c.tags, more: [], kind: c.kind,
+    };
     return c.kind === 'text' ? { ...base, e: c.text ?? '' } : { ...base, e: '', thumb: c.thumb };
   });
   const builtIn = rows.map(([e, label, codes, tags, more = []]): Entry => {
     const lower = label.toLowerCase();
     const code = codes[0] ?? lower.replace(/\W+/g, '_');
-    return { e, code, codes, label: lower, words: lower.split(/[\s:-]+/), tags, more };
+    return { e, code, key: e, codes, label: lower, words: lower.split(/[\s:-]+/), tags, more };
   });
   return [...mine, ...builtIn];
 }
@@ -74,16 +86,21 @@ function score(x: Entry, q: string, qs: string): number {
   return best;
 }
 
-/** Top `limit` matches for a query typed after ":" (case-insensitive); image emoji only where `images` fit. */
-export function search(index: Index, query: string, limit: number, images = true): Hit[] {
+const NO_PREFS: Prefs = { usage: {}, pins: new Set() };
+
+/** Top `limit` matches for a query typed after ":" (case-insensitive); image emoji only where `images` fit. Pinned
+ * ones that match come first; then by how well they match; your pick counts only reorder equally good matches. */
+export function search(index: Index, query: string, limit: number, images = true, prefs = NO_PREFS): Hit[] {
   const q = query.toLowerCase();
   const qs = q.replace(/_/g, ' ');
-  const scored: { s: number; i: number; x: Entry }[] = [];
+  const scored: { pin: number; s: number; n: number; i: number; x: Entry }[] = [];
   index.forEach((x, i) => {
     if (x.kind === 'image' && !images) return;
     const s = score(x, q, qs);
-    if (s !== NO_MATCH) scored.push({ s, i, x });
+    if (s !== NO_MATCH) scored.push({ pin: prefs.pins.has(x.key) ? 0 : 1, s, n: prefs.usage[x.key] ?? 0, i, x });
   });
-  scored.sort((a, b) => a.s - b.s || a.i - b.i);
-  return scored.slice(0, limit).map(({ x: { e, code, kind, thumb } }) => ({ e, code, kind, thumb }));
+  scored.sort((a, b) => a.pin - b.pin || a.s - b.s || b.n - a.n || a.i - b.i);
+  return scored.slice(0, limit).map(({ pin, x: { e, code, key, kind, thumb } }) => ({
+    e, code, key, kind, thumb, ...(pin === 0 && { pinned: true }),
+  }));
 }

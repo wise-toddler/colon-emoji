@@ -68,7 +68,7 @@ describe('search with your own emoji', () => {
   });
 
   it('finds pictures by name and keyword, with their thumbnail', () => {
-    expect(search(index, 'partyp', 1)).toEqual([{ e: '', code: 'partyparrot', kind: 'image', thumb: PNG }]);
+    expect(search(index, 'partyp', 1)).toEqual([{ e: '', code: 'partyparrot', key: 'my:partyparrot', kind: 'image', thumb: PNG }]);
     expect(search(index, 'dance', 8).some((h) => h.code === 'partyparrot')).toBe(true);
   });
 

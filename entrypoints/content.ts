@@ -51,7 +51,17 @@ export default defineContentScript({
       pick: (hit) => void pick(hit),
       dismiss,
       settings: () => void browser.runtime.sendMessage({ type: 'options' }).catch(() => undefined),
+      pin: (hit) => void togglePin(hit),
     });
+
+    /** Pins or unpins a row's emoji, then shows the list again, re-ranked. */
+    async function togglePin(hit: Hit): Promise<void> {
+      await browser.runtime.sendMessage({ type: 'pin', key: hit.key, on: !hit.pinned }).catch(() => undefined);
+      if (shown) void update(shown.f);
+    }
+
+    /** Counts a pick (after it really went in) so your usual emoji come first next time. */
+    const used = (hit: Hit) => void browser.runtime.sendMessage({ type: 'used', key: hit.key }).catch(() => undefined);
 
     function close(): void {
       seq++;
@@ -109,19 +119,23 @@ export default defineContentScript({
     function pickFor(f: Field, token: string, hit: Hit): boolean {
       if (!f.textBefore()?.endsWith(token)) return false;
       if (hit.kind === 'image') {
-        void pickImage(f, token, hit.code);
+        void pickImage(f, token, hit);
         return true;
       }
-      return f.replace(token.length, hit.e);
+      if (!f.replace(token.length, hit.e)) return false;
+      used(hit);
+      return true;
     }
 
     /** Fetches one of your images (only now: the list carries thumbnails) and pastes it in place of its token. */
-    async function pickImage(f: Field, token: string, name: string): Promise<void> {
+    async function pickImage(f: Field, token: string, hit: Hit): Promise<void> {
+      const name = hit.code;
       const NO_ANSWER = Symbol('no answer');
       const url: unknown = await browser.runtime.sendMessage({ type: 'image', name }).catch(() => NO_ANSWER);
       if (url === NO_ANSWER || !f.textBefore()?.endsWith(token)) return; // just updated, or the text moved on
       if (typeof url !== 'string') return popup.note(`:${name}: is missing its picture: add it again in My emoji`, f.anchor(0));
-      if (!f.pasteImage(token.length, url, name)) popup.note("Image emoji can't go in here", f.anchor(0));
+      if (f.pasteImage(token.length, url, name)) used(hit);
+      else popup.note("Image emoji can't go in here", f.anchor(0));
     }
 
     /** Asks the worker for matches; [] when it can't answer (and stops for good if the extension went away). */

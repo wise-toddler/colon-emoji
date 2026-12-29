@@ -312,7 +312,7 @@ async function openList(cdp: CDPSession): Promise<DomNode | null> {
 /** The open popup's rows as "😂 :joy:", or null when no popup shows (pass the frame for a cross-origin iframe). */
 export async function rows(page: Page | Frame): Promise<string[] | null> {
   const list = await openList(await session(page));
-  return list ? (list.children ?? []).map(text) : null;
+  return list ? (list.children ?? []).map((r) => text(r).trim()) : null;
 }
 
 /** The open popup's header text ("Emoji matching :fir"), or null. */
@@ -441,3 +441,8 @@ export async function listsShowing(page: Page): Promise<number> {
 
 
 export type { Chrome };
+
+/** Clicks a button in the open popup by its exact aria-label ("Pin :fire_extinguisher:"). */
+export async function clickNodeByLabel(page: Page, label: string): Promise<void> {
+  await clickButton(page, label);
+}

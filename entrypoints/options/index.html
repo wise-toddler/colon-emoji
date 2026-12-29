@@ -14,7 +14,8 @@
         <p class="sub">
           Add your own, then type <code>:name</code> in any text box to use them. Pictures go into editors that take
           pasted images (email, chats, docs); text shortcuts work everywhere. They're kept in this browser only; when
-          you pick a picture, it's pasted into the site you're typing in, like any paste.
+          you pick a picture, it's pasted into the site you're typing in, like any paste. To put your usual emoji
+          first, Colon Emoji also counts what you pick (switch that off under Your picks).
         </p>
       </header>
 
@@ -52,6 +53,22 @@
         <h2>Yours <span id="count" class="muted"></span></h2>
         <ul id="list"></ul>
         <p id="empty" class="muted">None yet. Add a picture or a text shortcut above.</p>
+      </section>
+
+      <section class="card">
+        <h2>Your picks</h2>
+        <label class="check">
+          <input id="learn" type="checkbox" checked />
+          <span>Learn from my picks <span class="muted">(a count per emoji, nothing else: no sites, no text)</span></span>
+        </label>
+        <h3>Pinned <span id="pin-count" class="muted"></span></h3>
+        <ul id="pins" class="chips"></ul>
+        <p id="no-pins" class="muted">None. Pin one with the ☆ at the end of its row in the list.</p>
+        <div class="actions">
+          <button id="clear" type="button">Clear history</button>
+          <label class="check"><input id="clear-pins" type="checkbox" /> also unpin all</label>
+          <p id="picks-msg" role="status"></p>
+        </div>
       </section>
 
       <section class="card">

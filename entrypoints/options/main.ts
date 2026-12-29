@@ -5,6 +5,7 @@ import {
   parseBackup, parseCustoms, parseTags, type Backup, type Custom,
 } from '../../lib/custom';
 import { dataUrlBytes } from '../../lib/image';
+import { LEARN_KEY, parsePins, PINS_KEY, USAGE_KEY } from '../../lib/usage';
 
 const FULL_PX = 128;
 const THUMB_PX = 48;
@@ -130,6 +131,11 @@ function deleteButton(c: Custom): HTMLButtonElement {
     // The list first, then the picture: a pick in between finds no entry, never an entry without its picture.
     await save(customs.filter((x) => x.name !== c.name), {});
     await browser.storage.local.remove(imageKey(c.name));
+    // Its pin and its pick count go with it.
+    const v = await browser.storage.local.get([PINS_KEY, USAGE_KEY]);
+    const usage = { ...(v[USAGE_KEY] as Record<string, number> | undefined) };
+    delete usage[`my:${c.name}`];
+    await browser.storage.local.set({ [PINS_KEY]: parsePins(v[PINS_KEY]).filter((p) => p !== `my:${c.name}`), [USAGE_KEY]: usage });
     say('msg', `Deleted :${c.name}:`);
   });
   return b;
@@ -224,15 +230,54 @@ async function onImport(): Promise<void> {
   }
 }
 
+/** How a pin reads: the emoji itself, or :name: for one of yours. */
+const pinLabel = (key: string) => (key.startsWith('my:') ? `:${key.slice(3)}:` : key);
+
+/** Shows the pinned ones, each with an unpin button. */
+function renderPins(pins: string[]): void {
+  $('pins').replaceChildren(
+    ...pins.map((key) => {
+      const li = document.createElement('li');
+      li.dataset.key = key;
+      const x = Object.assign(document.createElement('button'), { textContent: '×', title: 'Unpin' });
+      x.setAttribute('aria-label', `Unpin ${pinLabel(key)}`);
+      x.addEventListener('click', () => void browser.storage.local.set({ [PINS_KEY]: pins.filter((p) => p !== key) }));
+      li.append(Object.assign(document.createElement('span'), { textContent: pinLabel(key) }), x);
+      return li;
+    }),
+  );
+  $('pin-count').textContent = pins.length ? `(${pins.length})` : '';
+  $('no-pins').hidden = pins.length > 0;
+}
+
+async function loadPicks(): Promise<void> {
+  const v = await browser.storage.local.get([LEARN_KEY, PINS_KEY]);
+  $<HTMLInputElement>('learn').checked = v[LEARN_KEY] !== false;
+  renderPins(parsePins(v[PINS_KEY]));
+}
+
+/** Forgets the pick counts (and the pins, if ticked). */
+async function onClear(): Promise<void> {
+  const alsoPins = $<HTMLInputElement>('clear-pins').checked;
+  await browser.storage.local.set({ [USAGE_KEY]: {}, ...(alsoPins && { [PINS_KEY]: [] }) });
+  say('picks-msg', alsoPins ? 'History and pins cleared' : 'History cleared (pins kept)');
+}
+
+$('learn').addEventListener('change', () => void browser.storage.local.set({ [LEARN_KEY]: $<HTMLInputElement>('learn').checked }));
+$('clear').addEventListener('click', () => void onClear());
+void loadPicks();
+
 form.addEventListener('submit', (e) => void onAdd(e));
 form.addEventListener('change', showKind);
 $('export').addEventListener('click', () => void onExport());
 $('import').addEventListener('change', () => void onImport());
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes[CUSTOM_KEY]) {
+  if (area !== 'local') return;
+  if (changes[CUSTOM_KEY]) {
     customs = parseCustoms(changes[CUSTOM_KEY].newValue);
     render();
   }
+  if (changes[PINS_KEY]) renderPins(parsePins(changes[PINS_KEY].newValue));
 });
 void browser.storage.local.get(CUSTOM_KEY).then((v) => {
   customs = parseCustoms(v[CUSTOM_KEY]);

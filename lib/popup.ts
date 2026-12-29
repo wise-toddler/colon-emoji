@@ -33,6 +33,10 @@ canvas.e { width: 24px; height: 24px; min-width: 24px; margin: 0 1px; }
 .c { overflow: hidden; text-overflow: ellipsis; color: #54656f; }
 .row.on .c { color: #111b21; }
 .note { padding: 6px 10px; color: #54656f; }
+.star { margin-left: auto; visibility: hidden; font-size: 15px; }
+.star::before { content: '☆'; }
+.star.on::before { content: '★'; color: #e8a10c; }
+.row:hover .star, .row.on .star, .star.on { visibility: visible; }
 .box[data-mode="note"] .hd, .box[data-mode="note"] .ft { display: none; }
 @media (prefers-color-scheme: dark) {
   .box { background: #233138; color: #e9edef; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); }
@@ -50,6 +54,8 @@ export interface PopupActions {
   dismiss(): void;
   /** The ⚙ was clicked. */
   settings(): void;
+  /** A row's ☆ (or ★) was clicked. */
+  pin(hit: Hit): void;
 }
 
 /** A small element with a class and optional text. */
@@ -152,11 +158,25 @@ export class Popup {
   private row(hit: Hit, i: number): HTMLElement {
     const row = el('div', i === this.active ? 'row on' : 'row');
     row.setAttribute('role', 'option');
-    row.append(this.face(hit), el('span', 'c', `:${hit.code}:`));
+    row.append(this.face(hit), el('span', 'c', `:${hit.code}:`), this.star(hit));
     // Only a real pointer move selects: Chrome also fires mousemove when the list appears under a still pointer.
     row.addEventListener('mousemove', (e) => (e.movementX || e.movementY) && this.select(i));
     row.addEventListener('click', () => this.actions.pick(hit));
     return row;
+  }
+
+  /** The pin toggle at the end of a row (its ☆/★ is CSS, so a row's text stays the emoji and its :code:). */
+  private star(hit: Hit): HTMLElement {
+    const b = el('button', hit.pinned ? 'btn star on' : 'btn star');
+    const label = hit.pinned ? `Unpin :${hit.code}:` : `Pin :${hit.code}:`;
+    b.setAttribute('aria-label', label);
+    b.title = hit.pinned ? 'Unpin' : 'Pin: show it first';
+    b.tabIndex = -1;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation(); // not a pick
+      this.actions.pin(hit);
+    });
+    return b;
   }
 
   /** The left cell: the emoji, a text shortcut's text, or an image drawn on a canvas (never a data: URL load). */
