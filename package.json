@@ -18,7 +18,9 @@
     "build:installed": "SELF_UPDATE=1 wxt build",
     "zip:installed": "SELF_UPDATE=1 wxt zip",
     "e2e:installed": "SELF_UPDATE=1 wxt build && nice -n 15 playwright test -c playwright.installed.config.ts",
-    "icons": "bash scripts/icons.sh"
+    "icons": "bash scripts/icons.sh",
+    "store:shots": "wxt build && nice -n 15 playwright test -c playwright.store.config.ts && rsvg-convert -w 300 -h 300 assets/icon.svg -o store/images/logo-300.png",
+    "docs": "node scripts/docs.mjs"
   },
   "type": "module",
   "devDependencies": {

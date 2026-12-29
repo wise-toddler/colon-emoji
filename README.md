@@ -26,14 +26,20 @@ animated up to 256 KB) or a text shortcut (`:shrug` → ¯\\_(ツ)_/¯), with op
 pasted images; in plain text boxes only text shortcuts are offered. **Export** saves them to a file and **Import** adds
 them back: do that before reinstalling, since removing the extension removes them.
 
-## Size (v0.1.0)
+## Size (v0.4.0)
 | Part | Size |
 |---|---|
-| Content script (loaded on every page) | 12.6 KB |
-| Background worker (emoji index: 1923 emoji, 175 KB) | 187 KB |
-| Store package, `npm run zip` (Chrome and Edge use the same zip) | 58 KB |
+| Content script (loaded on every page) | 19.5 KB |
+| Background worker (emoji index: 1923 emoji with names, keywords and extra search words) | 283 KB |
+| Store package, `npm run zip` (Chrome and Edge use the same zip) | 103 KB |
 
-Keystroke → list: 2–9 ms warm, 44–53 ms when the worker has to wake up (headless Chromium, M-series Mac).
+Keystroke → list: about 0.4 ms per search in the worker; the first list after the worker wakes takes 44–53 ms
+(headless Chromium, M-series Mac).
+
+## Store
+Listing text, permission justifications and the image list: [`store/LISTING.md`](store/LISTING.md). Images:
+`npm run store:shots` (from our own demo page, `store/demo.html`). Privacy policy: [`PRIVACY.md`](PRIVACY.md),
+published as `docs/privacy.html` (`npm run docs`).
 
 ## Develop
 ```

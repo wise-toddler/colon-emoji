@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Colon Emoji</title>
+    <style>
+      :root { --accent: #e8a10c; }
+      * { box-sizing: border-box; }
+      body { margin: 0; width: 1280px; height: 800px; display: flex; overflow: hidden;
+        font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .cap { width: 470px; padding: 64px 52px; background: linear-gradient(160deg, #1c1f26, #2b303b); color: #fff;
+        display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+      .cap img { width: 76px; height: 76px; }
+      .cap h1 { font-size: 44px; line-height: 1.12; margin: 0; letter-spacing: -0.5px; }
+      .cap h1 em { font-style: normal; color: var(--accent); }
+      .cap p { font-size: 20px; color: #b9c0cc; margin: 0; }
+      .stage { flex: 1; background: #eef0f4; display: flex; align-items: center; justify-content: center; padding: 40px; }
+      .app { width: 660px; height: 660px; background: #fff; border-radius: 16px; display: flex; flex-direction: column;
+        overflow: hidden; box-shadow: 0 20px 50px rgba(20, 24, 32, 0.16); }
+      .top { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #e6e8ec; }
+      .top b { font-size: 17px; }
+      .top span { color: #7a8190; font-size: 14px; }
+      .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; }
+      .msgs { flex: 1; padding: 22px; display: flex; flex-direction: column; gap: 12px; justify-content: flex-end; }
+      .m { max-width: 72%; padding: 10px 14px; border-radius: 14px; background: #f1f3f6; color: #1d2129; }
+      .m.me { align-self: flex-end; background: #fff3d6; }
+      .composer { border-top: 1px solid #e6e8ec; padding: 14px 16px; display: flex; gap: 10px; align-items: center; }
+      #box { flex: 1; min-height: 46px; border: 1px solid #d6dae1; border-radius: 23px; padding: 12px 18px; font-size: 17px;
+        outline: none; white-space: pre-wrap; color: #1d2129; }
+      .send { width: 46px; height: 46px; border-radius: 50%; background: var(--accent); display: grid; place-items: center;
+        color: #1d1500; font-size: 20px; flex: none; }
+      .shot { max-width: 100%; max-height: 100%; border-radius: 14px; box-shadow: 0 20px 50px rgba(20, 24, 32, 0.16); }
+      body.dark .stage { background: #0f1115; }
+      body.dark .app { background: #1b1e24; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+      body.dark .top, body.dark .composer { border-color: #2c3038; color: #eceef1; }
+      body.dark .m { background: #262a32; color: #e6e8ec; }
+      body.dark .m.me { background: #3a3220; }
+      body.dark #box { background: #14161b; border-color: #333842; color: #eceef1; }
+    </style>
+  </head>
+  <body>
+    <section class="cap">
+      <img id="icon" alt="" />
+      <h1 id="title"></h1>
+      <p id="sub"></p>
+    </section>
+    <section class="stage" id="stage">
+      <div class="app">
+        <div class="top">
+          <div class="av" style="background: #5b7cfa">L</div>
+          <div><b>Launch crew</b><br /><span>Ana, Kai, Ravi and you</span></div>
+        </div>
+        <div class="msgs">
+          <div class="m">Is the release build green?</div>
+          <div class="m">All checks passed, ready when you are</div>
+          <div class="m me">Rolling it out now</div>
+        </div>
+        <div class="composer">
+          <div id="box" contenteditable="true"></div>
+          <div class="send">➤</div>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>
